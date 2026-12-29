@@ -1,0 +1,30 @@
+name = "shmd-chess-api"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+send_metrics = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "shmd-chess"
+database_id = "1ef666e3-6545-4209-a955-a49de819eff8"
+migrations_dir = "migrations"
+
+[vars]
+# Origines autorisées à appeler l'API (séparées par des virgules)
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://shmd-chess.pages.dev"
+# Identifiant OAuth Google (vide tant qu'il n'est pas créé)
+# Comptes du créateur : tout débloqué, jetons et gemmes illimités
+ADMIN_EMAILS = "ilyassahmoudi.eng@gmail.com"
+GOOGLE_CLIENT_ID = "927120465094-20ko93g7rgo8sh486jkc0ehc12kr7f7j.apps.googleusercontent.com"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby", "GameRoom"]   # obligatoire sur le plan gratuit

@@ -1,0 +1,56 @@
+.dialog.auth-dialog { gap: 12px; align-items: stretch; text-align: left; max-height: 92vh; overflow-y: auto; }
+.auth-dialog h2 { text-align: center; }
+.auth-crest { width: 54px; align-self: center; filter: drop-shadow(0 6px 16px rgba(245, 197, 66, 0.4)); }
+.auth-switch { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.3); }
+.auth-switch button { padding: 9px; border-radius: 10px; font-weight: 700; color: var(--muted); }
+.auth-switch button.on { background: var(--panel-light); color: var(--text); }
+.auth-dialog label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.auth-dialog input { width: 100%; padding: 12px 14px; border-radius: 12px; font: inherit; color: var(--text);
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); outline: none; }
+.auth-dialog input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.2); }
+.pw { position: relative; display: block; }
+.pw button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 18px; padding: 4px; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.google-btn { display: flex; justify-content: center; min-height: 44px; }
+.google-soon { width: 100%; }
+.auth-error { margin: 0; padding: 10px 12px; border-radius: 10px; color: #ffd0d8; background: rgba(255, 84, 112, 0.15);
+  border: 1px solid rgba(255, 84, 112, 0.4); font-size: 14px; }
+.auth-level { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.auth-submit { margin-top: 4px; }
+.auth-later { color: var(--muted); font-size: 14px; text-decoration: underline; padding: 4px; }
+
+.menu-backdrop { position: fixed; inset: 0; z-index: 40; }
+.profile-menu { position: fixed; top: 66px; right: 16px; z-index: 41; width: 300px; padding: 18px;
+  display: flex; flex-direction: column; gap: 12px; animation: pop 0.25s ease; }
+.pm-head { display: flex; align-items: center; gap: 12px; }
+.pm-head > div { display: flex; flex-direction: column; min-width: 0; }
+.pm-head b { font-family: var(--font-title); font-size: 18px; }
+.pm-head small { overflow: hidden; text-overflow: ellipsis; }
+.pm-pen { color: var(--gold-2); padding: 0 4px; }
+.pm-edit { display: flex; gap: 6px; }
+.pm-edit input { width: 140px; padding: 8px 10px; border-radius: 10px; font: inherit; color: var(--text);
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--gold); }
+.pm-edit .btn { padding: 8px 12px; }
+.pm-note { margin: 0; font-size: 13px; }
+.login-chip { padding: 8px 16px; border-radius: 999px; font-weight: 800; color: #2a1700;
+  background: linear-gradient(180deg, var(--gold-2), var(--gold)); white-space: nowrap; }
+@media (max-width: 760px) { .profile-menu { top: 60px; right: 8px; left: 8px; width: auto; } .login-chip { display: none; } }
+.profile-form { width: min(560px, 100%); }
+.pf-stats { display: flex; justify-content: center; gap: 18px; color: var(--muted); }
+.pf-stats b { color: var(--gold-2); font-family: var(--font-title); font-size: 18px; }
+.pf-note { margin: 0; font-size: 13px; text-align: center; }
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.auth-dialog select { width: 100%; padding: 12px 14px; border-radius: 12px; font: inherit; color: var(--text);
+  background: var(--panel-solid); border: 1px solid var(--line); }
+.auth-dialog input[type='date'] { color-scheme: dark; }
+.theme-picker { width: 300px; }
+.themes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.theme-chip { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; font-weight: 700;
+  background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; }
+.theme-chip span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); }
+.theme-chip.on { border-color: var(--gold); }
+@media (max-width: 520px) { .pf-grid { grid-template-columns: 1fr; } }
+/* case à cocher dans une fenêtre de compte : sur une ligne, à sa taille */
+.auth-dialog label.gate-check { flex-direction: row; font-weight: 500; }
+.auth-dialog .gate-check input { width: 18px; padding: 0; }

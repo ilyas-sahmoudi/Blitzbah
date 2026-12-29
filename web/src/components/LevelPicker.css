@@ -1,0 +1,6 @@
+.level-picker { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.level-picker button { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; text-align: left;
+  color: var(--text); background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; }
+.level-picker button.on { border-color: var(--gold); background: rgba(245, 197, 66, 0.12); }
+.level-picker small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.level-picker span { color: var(--gold-2); font-family: var(--font-title); font-weight: 800; font-size: 14px; }

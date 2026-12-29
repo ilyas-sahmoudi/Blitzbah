@@ -1,0 +1,101 @@
+/* SHMD Chess : violet + or, style « gaming ». */
+:root {
+  --bg-0: #0c0618;
+  --bg-1: #140a2a;
+  --bg-2: #1d1040;
+  --panel: rgba(33, 18, 66, 0.78);
+  --panel-solid: #22134a;
+  --panel-light: #2e1b5e;
+  --line: rgba(196, 160, 255, 0.18);
+  --text: #f4efff;
+  --muted: #a99bc9;
+  --violet: #8b3dff;
+  --violet-2: #b06bff;
+  --gold: #f5c542;
+  --gold-2: #ffe08a;
+  --gold-dark: #a8781a;
+  --green: #36d399;
+  --red: #ff5470;
+  --radius: 18px;
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  --font-title: 'Exo 2', 'Segoe UI', sans-serif;
+  --font: 'Inter', 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--glow-1, rgba(139, 61, 255, 0.35)), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, var(--glow-2, rgba(245, 197, 66, 0.12)), transparent 60%),
+    linear-gradient(160deg, var(--bg-1), var(--bg-0) 70%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; }
+h1, h2, h3 { font-family: var(--font-title); margin: 0; letter-spacing: 0.3px; }
+
+/* Boutons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 18px; border-radius: 14px; font-weight: 700;
+  background: var(--panel-light); border: 1px solid var(--line);
+  transition: transform 0.12s, filter 0.12s, background 0.2s;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: default; filter: none; transform: none; }
+.btn-gold {
+  background: linear-gradient(180deg, var(--gold-2), var(--gold) 45%, var(--gold-dark));
+  color: #2a1700; border: 1px solid #fff2bf;
+  box-shadow: 0 6px 20px rgba(245, 197, 66, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.btn-violet {
+  background: linear-gradient(180deg, var(--violet-2), var(--violet));
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 20px rgba(139, 61, 255, 0.4);
+}
+
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  backdrop-filter: blur(10px); box-shadow: var(--shadow);
+}
+.muted { color: var(--muted); }
+.gold-text {
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+@keyframes shine {
+  from { transform: translateX(-120%) skewX(-20deg); }
+  to { transform: translateX(220%) skewX(-20deg); }
+}
+.shine { position: relative; overflow: hidden; }
+.shine::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: shine 3.2s ease-in-out infinite;
+}
+@keyframes pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+html { background: var(--bg-0); }
+
+/* ---------- Thèmes de l'application ---------- */
+html[data-theme='mauve'] { --bg-0: #0f0814; --bg-1: #1c0e26; --bg-2: #2a1638; --panel: rgba(52, 24, 66, 0.78); --panel-solid: #34183f;
+  --panel-light: #45224f; --line: rgba(232, 176, 255, 0.2); --muted: #c3a6cf; --violet: #b45fd8; --violet-2: #d895f2; --glow-1: rgba(190, 95, 220, 0.35); }
+html[data-theme='noir'] { --bg-0: #040405; --bg-1: #0d0d11; --bg-2: #17171d; --panel: rgba(26, 26, 32, 0.86); --panel-solid: #1b1b21;
+  --panel-light: #26262e; --line: rgba(255, 255, 255, 0.12); --text: #f2f2f5; --muted: #9b9ba8; --violet: #4b4b58; --violet-2: #7d7d8c;
+  --glow-1: rgba(255, 255, 255, 0.06); --glow-2: rgba(245, 197, 66, 0.08); }
+html[data-theme='or'] { --bg-0: #0f0a02; --bg-1: #1c1305; --bg-2: #2a1e09; --panel: rgba(52, 37, 10, 0.8); --panel-solid: #34250b;
+  --panel-light: #47330f; --line: rgba(255, 214, 120, 0.2); --muted: #cdb58a; --violet: #b97f17; --violet-2: #e9b44a;
+  --gold: #ffd56a; --gold-2: #fff0b8; --glow-1: rgba(245, 180, 50, 0.3); --glow-2: rgba(255, 230, 150, 0.12); }
+html[data-theme='argent'] { --bg-0: #0a0c10; --bg-1: #141821; --bg-2: #1e2430; --panel: rgba(36, 43, 57, 0.82); --panel-solid: #252c3a;
+  --panel-light: #323b4d; --line: rgba(214, 224, 242, 0.18); --muted: #a9b2c3; --violet: #7f8ca5; --violet-2: #b9c4d9;
+  --gold: #e4e9f2; --gold-2: #ffffff; --gold-dark: #8a93a5; --glow-1: rgba(190, 205, 235, 0.2); --glow-2: rgba(255, 255, 255, 0.08); }
+html[data-theme='rose'] { --bg-0: #16060f; --bg-1: #260b1b; --bg-2: #371127; --panel: rgba(72, 20, 50, 0.78); --panel-solid: #48163a;
+  --panel-light: #5c1d49; --line: rgba(255, 168, 214, 0.22); --muted: #dba7c4; --violet: #ff4fa3; --violet-2: #ff8cc6;
+  --gold: #ffa6cf; --gold-2: #ffd6ea; --gold-dark: #c2477f; --glow-1: rgba(255, 90, 170, 0.35); --glow-2: rgba(255, 200, 225, 0.14); }

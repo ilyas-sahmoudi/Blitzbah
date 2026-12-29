@@ -1,0 +1,62 @@
+/* ---------- Avatars et cadres ---------- */
+.av { position: relative; flex-shrink: 0; display: inline-grid; place-items: center; border-radius: 50%; padding: 3px; }
+.av-inner { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; line-height: 1;
+  background: radial-gradient(circle at 30% 30%, var(--violet-2), var(--violet)); }
+.av.frame-none { padding: 2px; background: rgba(255, 255, 255, 0.25); }
+.av.frame-silver { background: linear-gradient(135deg, #ffffff, #9aa3b5 45%, #eef1f6 60%, #7b8396); }
+.av.frame-gold { background: linear-gradient(135deg, #fff1b0, #f5c542 40%, #a8781a 70%, #ffe08a);
+  box-shadow: 0 0 10px rgba(245, 197, 66, 0.55); }
+.av.frame-amethyst { background: linear-gradient(135deg, #e2c6ff, #8b3dff 50%, #4b14a8);
+  animation: halo 2.4s ease-in-out infinite; }
+.av.frame-flames, .av.frame-rainbow { overflow: hidden; isolation: isolate; }
+.av.frame-flames::before, .av.frame-rainbow::before { content: ''; position: absolute; inset: -40%; z-index: -1;
+  animation: spin 2.5s linear infinite; }
+.av.frame-flames::before { background: conic-gradient(#ff3d00, #ffb300, #ff6d00, #ffe066, #ff3d00); }
+.av.frame-flames { box-shadow: 0 0 14px rgba(255, 120, 0, 0.7); }
+.av.frame-rainbow::before { background: conic-gradient(#ff4d6d, #ffbe0b, #3dfc8b, #29e7ff, #8b3dff, #ff4dd2, #ff4d6d); }
+.av.frame-rainbow { box-shadow: 0 0 14px rgba(140, 120, 255, 0.6); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes halo { 50% { box-shadow: 0 0 16px 3px rgba(176, 107, 255, 0.75); } }
+
+/* ---------- Effets de coup (sur la case d'arrivée) ---------- */
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.fx-ripple::after { content: ''; position: absolute; inset: 20%; border-radius: 50%; border: 4px solid #b06bff;
+  animation: ripple 0.7s ease-out forwards; }
+@keyframes ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+.fx-sparks i { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%;
+  background: radial-gradient(#fff6c8, #f5c542); box-shadow: 0 0 8px #f5c542;
+  animation: spark 0.75s ease-out forwards; transform: rotate(var(--a)) translateY(0); }
+@keyframes spark { from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-120%) scale(0.2); opacity: 0; } }
+.fx-sparks i { margin: -3.5px; }
+.fx-flash { background: radial-gradient(circle, rgba(220, 245, 255, 0.95), rgba(41, 231, 255, 0.5) 40%, transparent 70%);
+  animation: flash 0.5s ease-out forwards; }
+.fx-flash::after { content: '⚡'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 160%;
+  animation: flash 0.6s ease-out forwards; }
+@keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Effets de victoire ---------- */
+.victory-fx { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.victory-fx.confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px;
+  background: hsl(var(--hue), 90%, 60%); animation: fall 3.2s linear infinite; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+.victory-fx.fireworks i { position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  color: hsl(var(--hue), 95%, 65%); background: currentColor;
+  box-shadow: 0 -60px currentColor, 42px -42px currentColor, 60px 0 currentColor, 42px 42px currentColor,
+    0 60px currentColor, -42px 42px currentColor, -60px 0 currentColor, -42px -42px currentColor;
+  animation: burst 1.6s ease-out infinite; }
+@keyframes burst { 0% { transform: scale(0.1); opacity: 1; } 70% { opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+
+/* --- Collection « douceur » --- */
+.av.frame-hearts { background: linear-gradient(135deg, #ffd1e6, #ff4fa3 50%, #c2186b); animation: beat 1.2s ease-in-out infinite; }
+@keyframes beat { 0%, 100% { box-shadow: 0 0 6px rgba(255, 79, 163, 0.5); } 15% { box-shadow: 0 0 18px 4px rgba(255, 79, 163, 0.85); } 30% { box-shadow: 0 0 8px rgba(255, 79, 163, 0.5); } }
+.av.frame-pearls { padding: 4px; background: repeating-conic-gradient(#fffaf2 0 12deg, #e9dccd 12deg 24deg);
+  box-shadow: 0 0 10px rgba(255, 245, 230, 0.6), inset 0 0 4px rgba(0, 0, 0, 0.2); }
+.fx-petals i { position: absolute; left: 50%; top: 50%; width: 9px; height: 6px; margin: -3px -4.5px; border-radius: 60% 0;
+  background: linear-gradient(135deg, #ffd1e6, #ff6fb5); animation: petal 0.9s ease-out forwards; transform: rotate(var(--a)); }
+@keyframes petal { from { transform: rotate(var(--a)) translateY(0) rotate(0); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-130%) rotate(160deg); opacity: 0; } }
+.victory-fx.hearts i { position: absolute; top: -30px; font-style: normal; font-size: 22px; color: hsl(calc(330 + var(--hue) / 20), 90%, 65%);
+  animation: fall 3.4s linear infinite; }
+.victory-fx.hearts i::before { content: '❤'; }
+.victory-fx.inbox.hearts i { font-size: 14px; animation-duration: 2.4s; }

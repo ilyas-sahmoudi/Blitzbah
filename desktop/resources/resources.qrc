@@ -1,0 +1,52 @@
+<RCC>
+    <qresource prefix="/sounds">
+        <file alias="start.mp3">sounds/start.mp3</file>
+        <file alias="move.mp3">sounds/move.mp3</file>
+        <file alias="capture.mp3">sounds/capture.mp3</file>
+        <file alias="check.mp3">sounds/check.mp3</file>
+        <file alias="gameover.mp3">sounds/gameover.mp3</file>
+        <file alias="message.mp3">sounds/message.mp3</file>
+        <file alias="music.mp3">sounds/music.mp3</file>
+    </qresource>
+    <qresource prefix="/pieces">
+        <file alias="wK.svg">pieces/wK.svg</file>
+        <file alias="wQ.svg">pieces/wQ.svg</file>
+        <file alias="wR.svg">pieces/wR.svg</file>
+        <file alias="wB.svg">pieces/wB.svg</file>
+        <file alias="wN.svg">pieces/wN.svg</file>
+        <file alias="wP.svg">pieces/wP.svg</file>
+        <file alias="bK.svg">pieces/bK.svg</file>
+        <file alias="bQ.svg">pieces/bQ.svg</file>
+        <file alias="bR.svg">pieces/bR.svg</file>
+        <file alias="bB.svg">pieces/bB.svg</file>
+        <file alias="bN.svg">pieces/bN.svg</file>
+        <file alias="bP.svg">pieces/bP.svg</file>
+    </qresource>
+    <qresource prefix="/qml">
+        <file alias="Board3D.qml">qml/Board3D.qml</file>
+        <file alias="Piece3D.qml">qml/Piece3D.qml</file>
+        <file alias="Part.qml">qml/Part.qml</file>
+    </qresource>
+    <qresource prefix="/tables">
+        <file alias="bois.jpg">tables/table_bois.jpg</file>
+        <file alias="feutre.jpg">tables/table_feutre.jpg</file>
+        <file alias="ardoise.jpg">tables/table_ardoise.jpg</file>
+        <file alias="nuit.jpg">tables/table_nuit.jpg</file>
+    </qresource>
+    <qresource prefix="/i18n">
+        <file alias="chessgame_fr.qm">i18n/chessgame_fr.qm</file>
+        <file alias="chessgame_en.qm">i18n/chessgame_en.qm</file>
+        <file alias="chessgame_ar.qm">i18n/chessgame_ar.qm</file>
+        <file alias="chessgame_ary.qm">i18n/chessgame_ary.qm</file>
+        <file alias="chessgame_es.qm">i18n/chessgame_es.qm</file>
+        <file alias="chessgame_de.qm">i18n/chessgame_de.qm</file>
+        <file alias="chessgame_nl.qm">i18n/chessgame_nl.qm</file>
+        <file alias="chessgame_ru.qm">i18n/chessgame_ru.qm</file>
+        <file alias="chessgame_zh.qm">i18n/chessgame_zh.qm</file>
+        <file alias="chessgame_ja.qm">i18n/chessgame_ja.qm</file>
+        <file alias="chessgame_ko.qm">i18n/chessgame_ko.qm</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="app.png">icons/app.png</file>
+    </qresource>
+</RCC>

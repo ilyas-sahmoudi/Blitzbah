@@ -1,0 +1,9 @@
+# Site SHMD Chess sur Cloudflare Pages (npx wrangler pages deploy)
+name = "shmd-chess"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-11-01"
+
+# /api/* (functions/api) est relayé vers le Worker des comptes
+[[services]]
+binding = "API"
+service = "shmd-chess-api"

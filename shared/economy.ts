@@ -1,0 +1,248 @@
+// Règles de l'économie du jeu : jetons, gemmes, XP, achats, missions, trophées.
+// Le même code tourne dans le navigateur (invité) et sur le serveur (compte), où il fait foi.
+import { DEFAULT_EQUIPPED, findItem, priceOf } from './catalog';
+
+export type Stat = 'games' | 'wins' | 'aiWins' | 'hardWins' | 'onlineGames' | 'onlineWins' | 'puzzles' | 'rushBest' | 'moves';
+type Counts = Partial<Record<Stat, number>>;
+
+export interface Progress {
+  total: Counts;
+  day: string; daily: Counts & { aiRewards?: number; rushPuzzles?: number };
+  week: string; weekly: Counts;
+  claimed: string[];
+  rush?: { start: number; count: number };
+}
+
+export interface Wallet {
+  coins: number; gems: number; xp: number;
+  owned: string[];
+  equipped: Record<string, string>;
+  progress?: Progress;
+  solved?: string[];
+  myPuzzles?: { id: string; mate: number; moves: string[]; solution: string[]; own?: boolean }[];
+}
+
+export interface Mission { id: string; text: string; stat: Stat; goal: number; coins: number; gems?: number; xp: number }
+export interface Trophy { id: string; icon: string; name: string; text: string; stat: Stat; goal: number; gems: number }
+
+const DAILY_POOL: Mission[] = [
+  { id: 'd-play3', text: 'Joue 3 parties', stat: 'games', goal: 3, coins: 40, xp: 30 },
+  { id: 'd-win1', text: 'Gagne 1 partie', stat: 'wins', goal: 1, coins: 30, xp: 25 },
+  { id: 'd-ai2', text: 'Bats l\u2019IA 2 fois', stat: 'aiWins', goal: 2, coins: 50, xp: 35 },
+  { id: 'd-puz3', text: 'Résous 3 puzzles', stat: 'puzzles', goal: 3, coins: 40, xp: 30 },
+  { id: 'd-puz5', text: 'Résous 5 puzzles', stat: 'puzzles', goal: 5, coins: 60, xp: 40 },
+  { id: 'd-moves', text: 'Joue 60 coups', stat: 'moves', goal: 60, coins: 30, xp: 20 },
+  { id: 'd-online', text: 'Joue 1 partie en ligne', stat: 'onlineGames', goal: 1, coins: 50, xp: 40 },
+];
+export const WEEKLY: Mission[] = [
+  { id: 'w-win10', text: 'Gagne 10 parties', stat: 'wins', goal: 10, coins: 250, gems: 2, xp: 150 },
+  { id: 'w-puz25', text: 'Résous 25 puzzles', stat: 'puzzles', goal: 25, coins: 200, gems: 2, xp: 150 },
+  { id: 'w-online5', text: 'Joue 5 parties en ligne', stat: 'onlineGames', goal: 5, coins: 200, gems: 3, xp: 150 },
+];
+export const TROPHIES: Trophy[] = [
+  { id: 't-first', icon: '🥇', name: 'Premier pas', text: 'Gagne ta première partie', stat: 'wins', goal: 1, gems: 1 },
+  { id: 't-hard', icon: '🧠', name: 'Plus fort que la machine', text: 'Bats l\u2019IA au niveau Difficile ou Expert', stat: 'hardWins', goal: 1, gems: 3 },
+  { id: 't-win25', icon: '⚔️', name: 'Guerrier', text: 'Gagne 25 parties', stat: 'wins', goal: 25, gems: 3 },
+  { id: 't-win100', icon: '👑', name: 'Légende', text: 'Gagne 100 parties', stat: 'wins', goal: 100, gems: 10 },
+  { id: 't-online', icon: '🌐', name: 'Connecté', text: 'Joue ta première partie en ligne', stat: 'onlineGames', goal: 1, gems: 1 },
+  { id: 't-online10', icon: '🔥', name: 'Compétiteur', text: 'Gagne 10 parties en ligne', stat: 'onlineWins', goal: 10, gems: 5 },
+  { id: 't-puz10', icon: '🧩', name: 'Curieux', text: 'Résous 10 puzzles', stat: 'puzzles', goal: 10, gems: 1 },
+  { id: 't-puz100', icon: '💡', name: 'Tacticien', text: 'Résous 100 puzzles', stat: 'puzzles', goal: 100, gems: 5 },
+  { id: 't-rush', icon: '⚡', name: 'Éclair', text: 'Fais 15 au Puzzle Rush', stat: 'rushBest', goal: 15, gems: 3 },
+];
+
+// ---------- Récompenses ----------
+export const AI_COINS = [10, 25, 50, 100];
+export function aiReward(level: number, win: boolean | null, helped: boolean) {
+  let coins = win ? AI_COINS[level] : win === null ? Math.floor(AI_COINS[level] / 3) : 0;
+  if (helped) coins = Math.floor(coins / 2);
+  return { coins, xp: win ? 20 + level * 10 : win === null ? 10 : 5 };
+}
+export function onlineReward(rated: boolean, win: boolean | null) {
+  if (rated) return win ? { coins: 30, xp: 40 } : win === null ? { coins: 10, xp: 15 } : { coins: 0, xp: 10 };
+  return win ? { coins: 10, xp: 15 } : win === null ? { coins: 5, xp: 8 } : { coins: 0, xp: 5 };
+}
+export const PUZZLE_COINS: Record<number, number> = { 1: 5, 2: 10, 3: 15 };
+export const DAILY_PUZZLE = { coins: 30, gems: 1 };
+export const RUSH_TIME = 180;
+const MAX_AI_REWARDS = 30;        // parties contre l'IA récompensées par jour
+const MAX_RUSH_PUZZLES = 300;     // puzzles de rush comptés par jour
+
+// ---------- Jours et semaines ----------
+export const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+export function weekKey(d = new Date()) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const y = t.getUTCFullYear();
+  return `${y}-S${Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7)}`;
+}
+
+export function dailyMissions(d = dayKey()) {
+  let seed = [...d].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+  const pool = [...DAILY_POOL];
+  const out: Mission[] = [];
+  while (out.length < 3 && pool.length) {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    const m = pool.splice(seed % pool.length, 1)[0];
+    if (!out.some((o) => o.stat === m.stat)) out.push(m);
+  }
+  return out;
+}
+
+// Compteurs remis à zéro quand le jour ou la semaine change
+export function freshProgress(p?: Progress, now = new Date()): Progress {
+  const pr: Progress = p ?? { total: {}, day: '', daily: {}, week: '', weekly: {}, claimed: [] };
+  const d = dayKey(now), w = weekKey(now);
+  return {
+    total: pr.total ?? {},
+    day: d, daily: pr.day === d ? pr.daily : {},
+    week: w, weekly: pr.week === w ? pr.weekly : {},
+    claimed: (pr.claimed ?? []).filter((c) => c.endsWith('@t') || c.endsWith('@' + d) || c.endsWith('@' + w)),
+    rush: pr.rush,
+  };
+}
+
+function bump(pr: Progress, stat: Stat, amount = 1, mode: 'add' | 'max' = 'add'): Progress {
+  const up = (o: Counts) => ({ ...o, [stat]: mode === 'max' ? Math.max(o[stat] ?? 0, amount) : (o[stat] ?? 0) + amount });
+  return { ...pr, total: up(pr.total), daily: up(pr.daily), weekly: up(pr.weekly) };
+}
+
+// ---------- Actions ----------
+// Le serveur vérifie d'abord ce qui peut l'être (coups légaux, mat…) puis applique la même règle.
+export type Action =
+  | { type: 'buy'; item: string }
+  | { type: 'equip'; item: string }
+  | { type: 'claim'; id: string }
+  | { type: 'game'; mode: 'ai' | 'local'; level: number; win: boolean | null; helped: boolean; moves: number }
+  | { type: 'online'; rated: boolean; win: boolean | null; moves: number }
+  | { type: 'puzzle'; id: string; mate: number; daily?: boolean; rush?: boolean }
+  | { type: 'rush-start' }
+  | { type: 'rush-end' }
+  | { type: 'own-puzzle'; moves: string[] };
+
+export interface Outcome { wallet: Wallet; error?: string; gain?: { coins: number; gems: number; xp: number }; events: string[] }
+
+export function owns(w: Wallet, id: string) {
+  const it = findItem(id);
+  return !!it && (it.price === 0 || w.owned.includes(id));
+}
+
+export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
+  let w: Wallet = { ...w0, progress: freshProgress(w0.progress, now) };
+  const events: string[] = [];
+  const gain = { coins: 0, gems: 0, xp: 0 };
+  const give = (g: { coins?: number; gems?: number; xp?: number }) => {
+    gain.coins += g.coins ?? 0; gain.gems += g.gems ?? 0; gain.xp += g.xp ?? 0;
+    w = { ...w, coins: w.coins + (g.coins ?? 0), gems: w.gems + (g.gems ?? 0), xp: w.xp + (g.xp ?? 0) };
+  };
+  const fail = (error: string): Outcome => ({ wallet: w0, error, events: [] });
+  // Note les missions et trophées qui viennent d'être atteints, pour l'affichage
+  const track = (stat: Stat, amount = 1, mode: 'add' | 'max' = 'add') => {
+    const before = w.progress!;
+    const after = bump(before, stat, amount, mode);
+    for (const m of dailyMissions(after.day)) if (m.stat === stat && (before.daily[stat] ?? 0) < m.goal && (after.daily[stat] ?? 0) >= m.goal) events.push(`🎯 Mission réussie : ${m.text}`);
+    for (const m of WEEKLY) if (m.stat === stat && (before.weekly[stat] ?? 0) < m.goal && (after.weekly[stat] ?? 0) >= m.goal) events.push(`🎯 Défi réussi : ${m.text}`);
+    for (const t of TROPHIES) if (t.stat === stat && (before.total[stat] ?? 0) < t.goal && (after.total[stat] ?? 0) >= t.goal) events.push(`${t.icon} Trophée débloqué : ${t.name}`);
+    w = { ...w, progress: after };
+  };
+
+  switch (a.type) {
+    case 'buy': {
+      const item = findItem(a.item);
+      if (!item) return fail('Objet inconnu.');
+      if (owns(w, item.id)) return fail('Tu as déjà cet objet.');
+      const price = priceOf(item);
+      if (w[item.currency] < price) return fail('Pas assez de ' + (item.currency === 'coins' ? 'jetons.' : 'gemmes.'));
+      w = { ...w, [item.currency]: w[item.currency] - price, owned: [...w.owned, item.id],
+        equipped: item.cat === 'book' ? w.equipped : { ...w.equipped, [item.cat]: item.id } };
+      break;
+    }
+    case 'equip': {
+      const item = findItem(a.item);
+      if (!item || !owns(w, item.id)) return fail('Objet non acheté.');
+      w = { ...w, equipped: { ...w.equipped, [item.cat]: item.id } };
+      break;
+    }
+    case 'claim': {
+      const pr = w.progress!;
+      const m = dailyMissions(pr.day).find((x) => x.id === a.id) ?? WEEKLY.find((x) => x.id === a.id);
+      const t = TROPHIES.find((x) => x.id === a.id);
+      const tag = t ? 't' : WEEKLY.some((x) => x.id === a.id) ? pr.week : pr.day;
+      const key = `${a.id}@${tag}`;
+      if (pr.claimed.includes(key)) return fail('Déjà réclamé.');
+      if (m) {
+        const counts = WEEKLY.includes(m) ? pr.weekly : pr.daily;
+        if ((counts[m.stat] ?? 0) < m.goal) return fail('Mission pas encore terminée.');
+        give(m);
+      } else if (t) {
+        if ((pr.total[t.stat] ?? 0) < t.goal) return fail('Trophée pas encore débloqué.');
+        give({ gems: t.gems });
+      } else return fail('Mission inconnue.');
+      w = { ...w, progress: { ...w.progress!, claimed: [...w.progress!.claimed, key] } };
+      break;
+    }
+    case 'game': {
+      track('games'); track('moves', Math.min(300, Math.max(0, a.moves)));
+      if (a.mode === 'ai' && (w.progress!.daily.aiRewards ?? 0) < MAX_AI_REWARDS) {
+        w = { ...w, progress: { ...w.progress!, daily: { ...w.progress!.daily, aiRewards: (w.progress!.daily.aiRewards ?? 0) + 1 } } };
+        give(aiReward(a.level, a.win, a.helped));
+      }
+      if (a.win && a.mode === 'ai') { track('wins'); track('aiWins'); if (a.level >= 2) track('hardWins'); }
+      break;
+    }
+    case 'online': {
+      track('games'); track('onlineGames'); track('moves', Math.min(300, a.moves));
+      if (a.win) { track('wins'); track('onlineWins'); }
+      give(onlineReward(a.rated, a.win));
+      break;
+    }
+    case 'puzzle': {
+      if (a.rush) {
+        const r = w.progress!.rush;
+        if (!r || now.getTime() - r.start > (RUSH_TIME + 15) * 1000) return fail('Le rush est terminé.');
+        if ((w.progress!.daily.rushPuzzles ?? 0) >= MAX_RUSH_PUZZLES) return fail('Limite du jour atteinte.');
+        w = { ...w, progress: { ...w.progress!, rush: { ...r, count: r.count + 1 },
+          daily: { ...w.progress!.daily, rushPuzzles: (w.progress!.daily.rushPuzzles ?? 0) + 1 } } };
+        track('puzzles');
+        break;
+      }
+      const key = a.daily ? `${a.id}@${w.progress!.day}` : a.id;
+      if ((w.solved ?? []).includes(key)) return fail('Déjà résolu.');
+      w = { ...w, solved: [...(w.solved ?? []), key].slice(-1000) };
+      track('puzzles');
+      give(a.daily ? { coins: DAILY_PUZZLE.coins, gems: DAILY_PUZZLE.gems, xp: DAILY_PUZZLE.coins } : { coins: PUZZLE_COINS[a.mate] ?? 5, xp: PUZZLE_COINS[a.mate] ?? 5 });
+      break;
+    }
+    case 'rush-start':
+      w = { ...w, progress: { ...w.progress!, rush: { start: now.getTime(), count: 0 } } };
+      break;
+    case 'rush-end': {
+      const r = w.progress!.rush;
+      if (!r) return fail('Aucun rush en cours.');
+      track('rushBest', r.count, 'max');
+      give({ coins: r.count * 3, xp: r.count * 4 });
+      w = { ...w, progress: { ...w.progress!, rush: undefined } };
+      break;
+    }
+    case 'own-puzzle': {
+      const p = { id: 'own-' + now.getTime(), mate: 1, moves: a.moves.slice(0, -1), solution: a.moves.slice(-1), own: true };
+      w = { ...w, myPuzzles: [p, ...(w.myPuzzles ?? [])].slice(0, 30) };
+      break;
+    }
+  }
+  return { wallet: w, gain, events };
+}
+
+// Profil d'invité accepté à l'inscription : on plafonne, pour éviter les jetons « fabriqués ».
+export function sanitizeGuest(raw: Partial<Wallet> | null | undefined): Wallet {
+  const num = (v: unknown, max: number, def: number) => (typeof v === 'number' && v >= 0 ? Math.min(Math.floor(v), max) : def);
+  const owned = Array.isArray(raw?.owned) ? raw!.owned.filter((id) => { const it = typeof id === 'string' ? findItem(id) : undefined; return !!it && it.currency === 'coins' && it.price <= 300; }).slice(0, 3) : [];
+  const equipped: Record<string, string> = { ...DEFAULT_EQUIPPED };
+  for (const [cat, id] of Object.entries(raw?.equipped ?? {})) {
+    const it = findItem(id);
+    if (it && it.cat === cat && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
+  }
+  return { coins: num(raw?.coins, 500, 100), gems: num(raw?.gems, 10, 5), xp: num(raw?.xp, 2000, 0), owned, equipped };
+}
+
+export const newWallet = (): Wallet => ({ coins: 100, gems: 5, xp: 0, owned: [], equipped: { ...DEFAULT_EQUIPPED } });

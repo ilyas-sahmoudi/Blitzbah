@@ -1,0 +1,78 @@
+# SHMD Chess
+
+A chess game for the web and for Windows, in one project.
+
+Play it here: **https://shmd-chess.pages.dev**
+
+## What you can do
+
+- Play against the AI (several levels), against a friend online, or with two players on the same screen
+- Create an account with email or Google, then climb the ranking with your Elo rating
+- Solve chess puzzles and complete daily missions to earn coins
+- Unlock boards, piece styles and avatars in the shop
+- Switch between a 2D board and a 3D board
+- Listen to calm classical music while you play
+
+## How it is built
+
+- `engine/`: the C++ engine (rules and AI), shared by the website and the Windows app.
+  For the website it is compiled to WebAssembly (`engine/build.sh`).
+- `web/`: the website (React + TypeScript + Vite, Three.js for the 3D board).
+- `server/`: the API for accounts, ranking and online games (Cloudflare Workers + Durable Objects + D1 database).
+- `shared/`: code shared by the website and the server (shop, coins, Elo).
+- `tools/`: helper scripts (chess puzzles).
+- `desktop/`: the Windows app (C++ / Qt 6), with its own online game server (`desktop/server/`).
+
+## Run it locally
+
+On Windows, double-click `Lancer SHMD Chess.bat`, or run:
+
+```bash
+cd server && npm install && npm run dev     # API on port 8787
+cd web && npm install && npm run dev        # website on http://localhost:5173
+```
+
+Google sign-in needs an OAuth client ID: put it in `web/.env.local`
+(`VITE_GOOGLE_CLIENT_ID=...`) and in `server/wrangler.toml` (`GOOGLE_CLIENT_ID`).
+
+## Deploy
+
+Always deploy the API first, then the website:
+
+```bash
+cd server
+npx wrangler d1 migrations apply shmd-chess --remote   # 0. the database (new columns, e.g. 0005_elo.sql)
+npx wrangler deploy                                    # 1. the API (shmd-chess-api)
+cd ../web
+npm run build
+npx wrangler pages deploy --branch main                # 2. the website, with its /api proxy
+```
+
+The website calls the API on its own address (`https://shmd-chess.pages.dev/api`): the proxy in
+`web/functions/api/` forwards each request to the Worker through a service binding (`web/wrangler.toml`).
+The session is an HttpOnly cookie that lasts 30 days and is renewed when the player comes back.
+It only works when the website and the API share the same address, so do not set `VITE_API_URL` for the online version.
+
+To test the proxy as it runs online: start the API (`cd server && npm run dev`), then
+`cd web && npm run build && npx wrangler pages dev --port 4173` and open http://localhost:4173.
+
+## The Windows app
+
+See `desktop/README.md`. It uses the engine in `engine/`, so keep both folders side by side.
+
+```bash
+cmake -S desktop -B desktop/build
+cmake --build desktop/build
+ctest --test-dir desktop/build
+```
+
+## Credits
+
+- 2D pieces: "cburnett", Colin M. L. Burnett (Wikimedia Commons), BSD / GPL / GFDL license.
+- 3D pieces (Staunton style), sounds and the song "Sigma": made for this project.
+- Classical music: played from Mutopia Project scores, see `web/public/music/LISEZMOI.txt`.
+
+## Author
+
+**Ilyas Sahmoudi**, software engineering student at ESISA (Fès)
+· [Portfolio](https://ilyassahmoudi-portfolio.vercel.app) · [LinkedIn](https://www.linkedin.com/in/ilyas-sahmoudi/) · [GitHub](https://github.com/ilyas-sahmoudi)

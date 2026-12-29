@@ -1,0 +1,33 @@
+Musique et sons de SHMD Chess
+=============================
+
+Aucun enregistrement du commerce : tout est joué par le synthétiseur du projet
+(web/tools/audio). Les compositeurs sont dans le domaine public.
+
+Créés pour SHMD Chess
+  sigma.mp3                     morceau original
+  sounds/*.wav                  sons originaux (coup, prise, échec, défaite, nulle)
+  sounds/victory.mp3            « Ode à la joie » de Beethoven, arrangement original
+
+Playlist classique, d'après les partitions du projet Mutopia
+(https://www.mutopiaproject.org), domaine public :
+  fur-elise.mp3                 Beethoven, Für Elise, WoO 59
+  pathetique-2.mp3              Beethoven, Sonate n° 8 « Pathétique », 2e mouvement
+  pathetique-3.mp3              Beethoven, Sonate n° 8 « Pathétique », 3e mouvement
+  sonate-17.mp3                 Beethoven, Sonate n° 17, op. 31 n° 2, 2e mouvement (extrait)
+  sonate-20.mp3                 Beethoven, Sonate n° 20, op. 49 n° 2, 2e mouvement
+  prelude-bach.mp3              Bach, Prélude en do majeur, BWV 846
+  sonate-11.mp3                 Mozart, Sonate n° 11, K. 331, thème
+  prelude-4.mp3                 Chopin, Prélude op. 28 n° 4
+  prelude-goutte.mp3            Chopin, Prélude op. 28 n° 15
+  gymnopedie-1.mp3              Satie, Gymnopédie n° 1
+  clair-de-lune-debussy.mp3     Debussy, Suite bergamasque, Clair de lune (extrait)
+  arabesque-1.mp3               Debussy, Première arabesque
+
+Sous licence Creative Commons BY-SA 2.5
+(https://creativecommons.org/licenses/by-sa/2.5/) :
+  clair-de-lune-beethoven.mp3   Beethoven, Sonate n° 14 « Clair de lune », 1er mouvement
+    Partition : Stewart Holmes, Mutopia-2007/02/11-276
+    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276
+    Modification : partition jouée par le synthétiseur du projet.
+    Cet enregistrement reste sous la même licence BY-SA 2.5.

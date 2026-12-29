@@ -1,0 +1,11 @@
+.board3d { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; }
+.board3d-canvas { position: absolute; inset: 0; touch-action: manipulation; cursor: pointer; }
+.board3d-canvas canvas { display: block; }
+.board3d .promotion { border-radius: 16px; }
+.board3d .promotion {
+  position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(12, 6, 24, 0.75); backdrop-filter: blur(3px);
+}
+.board3d .promotion button { width: 18%; aspect-ratio: 1; border-radius: 14px; background: var(--panel-light); border: 2px solid var(--gold); }
+.board3d .promotion img { width: 85%; }
+@media (max-width: 900px) { .board3d { width: 100cqw; } }

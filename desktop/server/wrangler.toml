@@ -1,0 +1,13 @@
+# Déploiement sur Cloudflare Workers :  npx wrangler login  puis  npx wrangler deploy
+name = "chessgame-server"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]

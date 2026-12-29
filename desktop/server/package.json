@@ -1,0 +1,21 @@
+{
+  "name": "chessgame-server",
+  "version": "1.0.0",
+  "description": "Serveur WebSocket pour les parties en ligne du jeu d'échecs",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "deploy": "npx wrangler@4 deploy",
+    "dev:cloudflare": "npx wrangler@4 dev"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "chess.js": "^1.0.0",
+    "ws": "^8.18.0"
+  }
+}

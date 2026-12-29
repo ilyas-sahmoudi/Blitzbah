@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>SHMD Chess — envoi de la vidéo</title>
+<p>Envoi de la vidéo…</p>
+<script>
+// Petite page d'aide : envoie la vidéo de démo à la page LinkedIn qui l'a ouverte.
+fetch('/media/SHMD-Chess-demo.mp4').then((r) => r.blob()).then((b) => {
+  const to = window.opener || (window.parent !== window ? window.parent : null);
+  if (to) to.postMessage({ shmdVideo: b }, 'https://www.linkedin.com');
+  document.querySelector('p').textContent = to ? 'Vidéo envoyée, tu peux fermer cet onglet.' : 'Pas de page LinkedIn ouverte.';
+});
+</script>

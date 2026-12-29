@@ -1,0 +1,654 @@
+// API des comptes SHMD Chess : inscription, connexion (email ou Google) et sauvegarde du profil.
+import { apply, newWallet, sanitizeGuest, type Action, type Wallet } from '../../shared/economy';
+import { ITEMS } from '../../shared/catalog';
+import { BOT_ELO, botId, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
+import puzzlesData from '../../web/public/puzzles.json';
+import { engine } from './engine';
+import { Lobby, newCode } from './lobby';
+import { GameRoom, type Player } from './room';
+export { Lobby, GameRoom };
+
+export interface Env {
+  DB: D1Database;
+  LOBBY: DurableObjectNamespace;
+  ROOM: DurableObjectNamespace;
+  ALLOWED_ORIGINS: string;
+  GOOGLE_CLIENT_ID: string;
+  ADMIN_EMAILS: string;
+}
+
+const SESSION_DAYS = 30;
+const RENEW_DAYS = 15;                      // session prolongée si elle expire dans moins de 15 jours
+const COOKIE = 'shmd_session';
+const PBKDF2_ITERATIONS = 100_000;          // maximum accepté par Workers
+const MAX_ATTEMPTS = 8;                     // essais de mot de passe par email…
+const ATTEMPT_WINDOW = 15 * 60 * 1000;      // …sur 15 minutes
+const MAX_PROFILE_BYTES = 32_000;
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+// Réponse d'une route accompagnée d'un cookie (Set-Cookie)
+class WithCookie {
+  constructor(public data: unknown, public cookie: string | null) {}
+}
+
+// ---------- Outils ----------
+const enc = new TextEncoder();
+const hex = (buf: ArrayBuffer | Uint8Array) =>
+  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const randomHex = (n: number) => hex(crypto.getRandomValues(new Uint8Array(n)));
+
+async function sha256(text: string) {
+  return hex(await crypto.subtle.digest('SHA-256', enc.encode(text)));
+}
+
+async function hashPassword(password: string, saltHex: string) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const salt = new Uint8Array(saltHex.match(/../g)!.map((h) => parseInt(h, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS }, key, 256);
+  return hex(bits);
+}
+
+// Comparaison en temps constant
+function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function cleanEmail(v: unknown) {
+  const email = String(v ?? '').trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 120) throw new HttpError(400, 'Adresse email invalide.');
+  return email;
+}
+function cleanName(v: unknown) {
+  const name = String(v ?? '').trim().replace(/\s+/g, ' ');
+  if (name.length < 3 || name.length > 20) throw new HttpError(400, 'Le pseudo doit faire entre 3 et 20 caractères.');
+  if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) throw new HttpError(400, 'Le pseudo contient des caractères non autorisés.');
+  return name;
+}
+function cleanPassword(v: unknown) {
+  const password = String(v ?? '');
+  if (password.length < 8) throw new HttpError(400, 'Le mot de passe doit faire au moins 8 caractères.');
+  if (password.length > 200) throw new HttpError(400, 'Mot de passe trop long.');
+  return password;
+}
+function cleanTerms(v: unknown) {
+  const t = String(v ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) throw new HttpError(400, 'Tu dois accepter les conditions d\u2019utilisation.');
+  return t;
+}
+// Niveau choisi (Elo de départ) ; null si le joueur n'a rien choisi
+function cleanLevel(v: unknown) {
+  if (v === undefined || v === null) return null;
+  if (!START_LEVELS.some((l) => l.elo === v)) throw new HttpError(400, 'Niveau inconnu.');
+  return v as number;
+}
+function cleanProfile(v: unknown) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const text = JSON.stringify(v);
+  if (text.length > MAX_PROFILE_BYTES) throw new HttpError(413, 'Profil trop volumineux.');
+  return text;
+}
+
+async function body(req: Request): Promise<Record<string, unknown>> {
+  try { return await req.json(); } catch { throw new HttpError(400, 'Requête invalide.'); }
+}
+
+// ---------- Sessions ----------
+async function createSession(env: Env, userId: string) {
+  const token = randomHex(32);
+  const expires = Date.now() + SESSION_DAYS * 86400_000;
+  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+    .bind(await sha256(token), userId, expires).run();
+  // ménage des sessions expirées de ce joueur
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(userId, Date.now()).run();
+  return token;
+}
+
+// Cookie de session : HttpOnly (illisible par le JavaScript de la page), 30 jours.
+// Secure sauf en local (http://127.0.0.1 avec wrangler dev).
+function sessionCookie(req: Request, token: string, maxAge = SESSION_DAYS * 86400) {
+  const secure = new URL(req.url).protocol === 'https:' ? '; Secure' : '';
+  return `${COOKIE}=${token}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function readCookie(req: Request) {
+  for (const part of (req.headers.get('Cookie') ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return v.join('=');
+  }
+  return '';
+}
+
+// Jeton : le cookie d'abord ; l'en-tête Bearer reste accepté pour les anciennes
+// sessions gardées dans le navigateur (elles reçoivent un cookie au passage).
+function readToken(req: Request) {
+  const cookie = readCookie(req);
+  if (cookie) return { token: cookie, fromCookie: true };
+  const auth = req.headers.get('Authorization') ?? '';
+  return { token: auth.startsWith('Bearer ') ? auth.slice(7) : '', fromCookie: false };
+}
+
+async function currentUser(env: Env, req: Request) {
+  const { token, fromCookie } = readToken(req);
+  if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Non connecté.');
+  const hash = await sha256(token);
+  const row = await env.DB.prepare(
+    'SELECT u.id, u.email, u.name, u.google_sub, u.pass_hash, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+  ).bind(hash).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null; expires_at: number }>();
+  if (!row || row.expires_at < Date.now()) throw new HttpError(401, 'Session expirée, reconnecte-toi.');
+  return { ...row, tokenHash: hash, token, fromCookie };
+}
+
+// Session glissante : tant que le joueur revient, il reste connecté.
+async function renewSession(env: Env, req: Request, me: Awaited<ReturnType<typeof currentUser>>) {
+  const soon = me.expires_at - Date.now() < RENEW_DAYS * 86400_000;
+  if (!soon && me.fromCookie) return null;
+  if (soon) {
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?')
+      .bind(Date.now() + SESSION_DAYS * 86400_000, me.tokenHash).run();
+  }
+  return sessionCookie(req, me.token);
+}
+
+async function account(env: Env, userId: string) {
+  const user = await env.DB.prepare(
+    'SELECT id, email, name, google_sub, pass_hash, elo, level, rated_games, games, wins, draws, losses, first_name, gender, birthday, country, city, phone, contact_ok, bio FROM users WHERE id = ?',
+  ).bind(userId).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null;
+      elo: number; level: number | null; rated_games: number; games: number; wins: number; draws: number; losses: number; first_name: string | null; gender: string | null;
+      birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
+  const prof = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
+  return {
+    user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash,
+      elo: user!.elo, ratedGames: user!.rated_games, needLevel: user!.level === null && user!.rated_games === 0, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
+      details: { firstName: user!.first_name ?? '', gender: user!.gender ?? '', birthday: user!.birthday ?? '', country: user!.country ?? '',
+        city: user!.city ?? '', phone: user!.phone ?? '', contactOk: !!user!.contact_ok, bio: user!.bio ?? '' } },
+    profile: prof ? await adminify(env, userId, { ...newWallet(), ...JSON.parse(prof.data) }) : null,
+  };
+}
+
+export async function saveProfile(env: Env, userId: string, text: string) {
+  await env.DB.prepare(
+    'INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
+  ).bind(userId, text, Date.now()).run();
+}
+
+async function nameTaken(env: Env, name: string) {
+  return !!(await env.DB.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE').bind(name).first());
+}
+
+// ---------- Routes ----------
+// Après inscription ou connexion : nouvelle session, jeton dans le cookie seulement.
+async function signedIn(env: Env, req: Request, userId: string) {
+  const token = await createSession(env, userId);
+  return new WithCookie(await account(env, userId), sessionCookie(req, token));
+}
+
+async function register(env: Env, req: Request) {
+  const b = await body(req);
+  const email = cleanEmail(b.email);
+  const name = cleanName(b.name);
+  const password = cleanPassword(b.password);
+  const terms = cleanTerms(b.terms);
+  const level = cleanLevel(b.level);
+  const profile = JSON.stringify(sanitizeGuest(b.profile as Partial<Wallet>));
+  if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())
+    throw new HttpError(409, 'Un compte existe déjà avec cet email.');
+  if (await nameTaken(env, name)) throw new HttpError(409, 'Ce pseudo est déjà pris.');
+  const id = crypto.randomUUID();
+  const salt = randomHex(16);
+  await env.DB.prepare('INSERT INTO users (id, email, name, pass_hash, pass_salt, created_at, terms_version, terms_at, elo, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), level ?? DEFAULT_ELO, level).run();
+  await saveProfile(env, id, profile);       // la progression d'invité suit le joueur (plafonnée)
+  return signedIn(env, req, id);
+}
+
+async function login(env: Env, req: Request) {
+  const b = await body(req);
+  const email = cleanEmail(b.email);
+  const password = String(b.password ?? '');
+  const since = Date.now() - ATTEMPT_WINDOW;
+  const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND at > ?')
+    .bind(email, since).first<{ n: number }>())!;
+  if (n >= MAX_ATTEMPTS) throw new HttpError(429, 'Trop d\u2019essais. Réessaie dans quelques minutes.');
+
+  const user = await env.DB.prepare('SELECT id, pass_hash, pass_salt FROM users WHERE email = ?')
+    .bind(email).first<{ id: string; pass_hash: string | null; pass_salt: string | null }>();
+  const ok = !!user?.pass_hash && sameText(await hashPassword(password, user.pass_salt!), user.pass_hash);
+  if (!ok) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, at) VALUES (?, ?)').bind(email, Date.now()).run();
+    await env.DB.prepare('DELETE FROM login_attempts WHERE at < ?').bind(since).run();
+    throw new HttpError(401, 'Email ou mot de passe incorrect.');
+  }
+  await env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(email).run();
+  return signedIn(env, req, user!.id);
+}
+
+// Changement du mot de passe : il faut l'ancien. Les essais ratés comptent comme
+// ceux de la connexion (même limite). Les autres appareils sont déconnectés.
+// Erreurs en 400/403 et jamais 401 : le site croirait la session expirée.
+async function changePassword(env: Env, req: Request, me: Awaited<ReturnType<typeof currentUser>>) {
+  const b = await body(req);
+  if (!me.pass_hash) throw new HttpError(400, 'Ton compte utilise Google : il n\u2019a pas de mot de passe à changer.');
+  const current = String(b.current ?? '');
+  const next = cleanPassword(b.password);
+  const key = me.email ?? me.id;
+  const since = Date.now() - ATTEMPT_WINDOW;
+  const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND at > ?')
+    .bind(key, since).first<{ n: number }>())!;
+  if (n >= MAX_ATTEMPTS) throw new HttpError(429, 'Trop d\u2019essais. Réessaie dans quelques minutes.');
+
+  const row = (await env.DB.prepare('SELECT pass_hash, pass_salt FROM users WHERE id = ?')
+    .bind(me.id).first<{ pass_hash: string; pass_salt: string }>())!;
+  if (!sameText(await hashPassword(current, row.pass_salt), row.pass_hash)) {
+    await env.DB.prepare('INSERT INTO login_attempts (email, at) VALUES (?, ?)').bind(key, Date.now()).run();
+    throw new HttpError(403, 'Mot de passe actuel incorrect.');
+  }
+  if (current === next) throw new HttpError(400, 'Le nouveau mot de passe doit être différent de l\u2019ancien.');
+
+  const salt = randomHex(16);
+  const { meta } = await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?').bind(await hashPassword(next, salt), salt, me.id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(me.id, me.tokenHash),
+    env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(key),
+  ]).then((r) => r[1]);
+  return { ok: true, signedOut: meta.changes ?? 0 };
+}
+
+// Connexion Google : on vérifie le jeton d'identité auprès de Google.
+async function google(env: Env, req: Request) {
+  if (!env.GOOGLE_CLIENT_ID) throw new HttpError(503, 'La connexion Google n\u2019est pas encore activée.');
+  const b = await body(req);
+  const credential = String(b.credential ?? '');
+  const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
+  if (!res.ok) throw new HttpError(401, 'Connexion Google refusée.');
+  const info = await res.json<{ aud: string; sub: string; email?: string; email_verified?: string; name?: string; iss: string; exp: string }>();
+  if (info.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(info.iss)
+      || Number(info.exp) * 1000 < Date.now()) throw new HttpError(401, 'Connexion Google refusée.');
+  const email = info.email_verified === 'true' && info.email ? info.email.toLowerCase() : null;
+
+  let user = await env.DB.prepare('SELECT id FROM users WHERE google_sub = ?').bind(info.sub).first<{ id: string }>();
+  if (!user && email) {
+    // même email déjà inscrit : on relie Google à ce compte
+    user = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>();
+    if (user) await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(info.sub, user.id).run();
+  }
+  if (!user) {
+    const id = crypto.randomUUID();
+    let name = (info.name ?? email?.split('@')[0] ?? 'Joueur').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 16).trim() || 'Joueur';
+    if (name.length < 3) name = 'Joueur';
+    while (await nameTaken(env, name)) name = name.slice(0, 15) + Math.floor(Math.random() * 10000);
+    await env.DB.prepare('INSERT INTO users (id, email, name, google_sub, created_at, terms_version, terms_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, email, name, info.sub, Date.now(), cleanTerms(b.terms), Date.now()).run();
+    await saveProfile(env, id, JSON.stringify(sanitizeGuest(b.profile as Partial<Wallet>)));
+    user = { id };
+  }
+  return signedIn(env, req, user.id);
+}
+
+
+
+// ---------- Économie : toutes les modifications du portefeuille passent ici ----------
+const PUZZLES = puzzlesData as { id: string; mate: number; moves: string[]; solution: string[] }[];
+
+export async function loadWallet(env: Env, userId: string): Promise<Wallet> {
+  const row = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
+  return adminify(env, userId, row ? { ...newWallet(), ...JSON.parse(row.data) } : newWallet());
+}
+
+// Compte du créateur (ADMIN_EMAILS) : tout débloqué, jetons et gemmes illimités.
+const UNLIMITED = 999_999;
+async function adminify(env: Env, userId: string, w: Wallet): Promise<Wallet> {
+  const admins = (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
+  if (!admins.length) return w;
+  // seulement un compte Google pur : l'email y est vérifié par Google (une inscription par mot de passe ne l'est pas)
+  const u = await env.DB.prepare('SELECT email, google_sub, pass_hash FROM users WHERE id = ?').bind(userId)
+    .first<{ email: string | null; google_sub: string | null; pass_hash: string | null }>();
+  if (!u?.email || !u.google_sub || u.pass_hash || !admins.includes(u.email.toLowerCase())) return w;
+  return { ...w, coins: UNLIMITED, gems: UNLIMITED, owned: [...new Set([...w.owned, ...ITEMS.map((i) => i.id)])] };
+}
+
+// Vérifie qu'une suite de coups est légale et renvoie l'état final
+async function replay(moves: unknown, from: string[] = []) {
+  if (!Array.isArray(moves) || moves.length > 600 || !moves.every((m) => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)))
+    throw new HttpError(400, 'Coups invalides.');
+  const rules = await engine();
+  const line = [...from];
+  for (const m of moves as string[]) {
+    if (!rules(line).legal.includes(m)) throw new HttpError(400, 'Coup illégal.');
+    line.push(m);
+  }
+  return { state: rules(line), line };
+}
+
+async function act(env: Env, userId: string, b: Record<string, unknown>) {
+  const type = String(b.type ?? '');
+  let action: Action;
+  let bot: BotGame | null = null;
+  switch (type) {
+    case 'buy': case 'equip': action = { type, item: String(b.item ?? '') }; break;
+    case 'claim': action = { type, id: String(b.id ?? '') }; break;
+    case 'rush-start': case 'rush-end': action = { type }; break;
+    case 'game': {
+      // le serveur rejoue la partie : seul un vrai mat compte comme victoire
+      const { state, line } = await replay(b.moves);
+      if (line.length < 4) throw new HttpError(400, 'Partie trop courte.');
+      const color = b.color === 'b' ? 'b' : 'w';
+      const ai = b.mode === 'ai';
+      let win: boolean | null = false;
+      // nulle acceptée par l'IA : possible après 20 coups, invérifiable ici, donc gardée sans Elo
+      const agreed = ai && state.status === 'ongoing' && b.win === null && line.length >= 40;
+      if (agreed) win = null;
+      else if (state.status === 'checkmate') win = state.turn !== color;
+      else if (state.status !== 'ongoing') win = null;
+      action = { type, mode: ai ? 'ai' : 'local', level: Math.min(3, Math.max(0, Number(b.level) || 0)),
+        win: ai ? win : null, helped: !!b.helped, moves: Math.ceil(line.length / 2) };
+      if (ai) {
+        // L'IA à court de temps : le serveur ne peut pas le vérifier, la partie est gardée sans Elo.
+        const unproven = state.status === 'ongoing' && b.win === true;
+        const reasons: Record<string, string> = { checkmate: 'échec et mat', stalemate: 'pat', fifty: 'règle des 50 coups',
+          repetition: 'triple répétition', material: 'matériel insuffisant' };
+        bot = { level: Math.floor(action.level), color, win: unproven ? true : win, line, rated: !unproven && !agreed && !b.helped,
+          reason: reasons[state.status] ?? (agreed ? 'nulle acceptée' : b.timeout || unproven ? 'temps écoulé' : 'abandon'),
+          base: Math.min(3600, Math.max(0, Math.floor(Number(b.base) || 0))), inc: Math.min(60, Math.max(0, Math.floor(Number(b.inc) || 0))) };
+      }
+      break;
+    }
+    case 'puzzle': {
+      const id = String(b.id ?? '');
+      const wallet0 = await loadWallet(env, userId);
+      const p = PUZZLES.find((x) => x.id === id) ?? wallet0.myPuzzles?.find((x) => x.id === id);
+      if (!p) throw new HttpError(404, 'Puzzle inconnu.');
+      const { state, line } = await replay(b.line, p.moves);
+      const attackerMoves = Math.ceil((line.length - p.moves.length) / 2);
+      if (state.status !== 'checkmate' || attackerMoves > p.mate) throw new HttpError(400, 'Ce n\u2019est pas une solution.');
+      action = { type, id, mate: p.mate, daily: !!b.daily, rush: !!b.rush };
+      break;
+    }
+    case 'own-puzzle': {
+      const { state, line } = await replay(b.moves);
+      if (state.status !== 'checkmate' || line.length < 12) throw new HttpError(400, 'Pas un mat.');
+      action = { type, moves: line };
+      break;
+    }
+    default: throw new HttpError(400, 'Action inconnue.');
+  }
+  const wallet = await loadWallet(env, userId);
+  const out = apply(wallet, action);
+  if (out.error) throw new HttpError(400, out.error);
+  await saveProfile(env, userId, JSON.stringify(out.wallet));
+  const elo = bot ? await saveBotGame(env, userId, bot) : undefined;
+  return { profile: out.wallet, gain: out.gain, events: out.events, elo };
+}
+
+// Partie contre l'IA : l'historique la garde et l'Elo bouge (Facile 400, Moyen 800, Difficile 1200, Expert 1600).
+// Avec un conseil ou une annulation, elle ne compte pas pour l'Elo.
+interface BotGame { level: number; color: 'w' | 'b'; win: boolean | null; line: string[]; rated: boolean; reason: string; base: number; inc: number }
+async function saveBotGame(env: Env, userId: string, g: BotGame) {
+  const moves = g.line.join(' ');
+  const me = (await env.DB.prepare('SELECT elo, rated_games FROM users WHERE id = ?').bind(userId).first<{ elo: number; rated_games: number }>())!;
+  let rated = g.rated;
+  // la même partie renvoyée une deuxième fois ne rapporte rien
+  if (rated && g.win !== false && await env.DB.prepare('SELECT 1 FROM games WHERE (white_id = ? OR black_id = ?) AND moves = ?')
+    .bind(userId, userId, moves).first()) rated = false;
+  const elo = rated ? newElo(me.elo, me.rated_games, BOT_ELO[g.level], scoreOf(g.win)) : me.elo;
+  const delta = elo - me.elo;
+  const white = g.color === 'w';
+  const result = g.win === null ? '1/2-1/2' : g.win === white ? '1-0' : '0-1';
+  const col = g.win === null ? 'draws' : g.win ? 'wins' : 'losses';
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE users SET elo = ?, rated_games = rated_games + ?, games = games + 1, ${col} = ${col} + 1 WHERE id = ?`)
+      .bind(elo, rated ? 1 : 0, userId),
+    env.DB.prepare('INSERT INTO games (id, white_id, black_id, result, reason, moves, rated, base, inc, white_delta, black_delta, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(crypto.randomUUID(), white ? userId : botId(g.level), white ? botId(g.level) : userId, result, g.reason, moves,
+        rated ? 1 : 0, g.base, g.inc, white ? delta : 0, white ? 0 : delta, now, now),
+  ]);
+  return { elo, delta, rated };
+}
+
+// Niveau choisi après coup (compte Google, ancien compte) : une seule fois, avant la première partie classée.
+async function chooseLevel(env: Env, userId: string, v: unknown) {
+  const level = cleanLevel(v);
+  if (level === null) throw new HttpError(400, 'Niveau inconnu.');
+  const { meta } = await env.DB.prepare('UPDATE users SET elo = ?, level = ? WHERE id = ? AND level IS NULL AND rated_games = 0')
+    .bind(level, level, userId).run();
+  if (!meta.changes) throw new HttpError(409, 'Ton niveau est déjà fixé : ton Elo évolue maintenant avec tes parties.');
+  return account(env, userId);
+}
+
+// Récompense d'une partie en ligne, donnée par le serveur lui-même
+export async function rewardOnline(env: Env, userId: string, rated: boolean, win: boolean | null, moves: number) {
+  const out = apply(await loadWallet(env, userId), { type: 'online', rated, win, moves });
+  await saveProfile(env, userId, JSON.stringify(out.wallet));
+}
+
+// ---------- En ligne : joueur, classement, amis ----------
+const cosmeticId = (v: unknown, prefix: string) => (typeof v === 'string' && /^[a-z0-9-]{3,40}$/.test(v) && v.startsWith(prefix) ? v : '');
+
+async function playerOf(env: Env, userId: string): Promise<Player> {
+  const row = await env.DB.prepare(
+    "SELECT u.id, u.name, u.elo, json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?",
+  ).bind(userId).first<{ id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
+  return { id: row!.id, name: row!.name, elo: row!.elo,
+    avatar: cosmeticId(row!.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(row!.frame, 'frame-') || 'frame-aucun' };
+}
+
+async function leaderboard(env: Env, me: string | null) {
+  const top = await env.DB.prepare(
+    "SELECT u.id, u.name, u.elo, u.rated_games, u.games, u.wins, json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.rated_games > 0 ORDER BY u.elo DESC, u.rated_games DESC LIMIT 50",
+  ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null }>();
+  const rows = top.results.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, elo: r.elo, games: r.games, wins: r.wins,
+    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
+  let mine = null;
+  if (me) {
+    const u = await env.DB.prepare('SELECT elo, rated_games AS games FROM users WHERE id = ?').bind(me).first<{ elo: number; games: number }>();
+    if (u && u.games > 0) {
+      const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE rated_games > 0 AND elo > ?').bind(u.elo).first<{ n: number }>())!;
+      mine = { rank: n + 1, elo: u.elo, games: u.games };
+    }
+  }
+  return { top: rows, me: mine };
+}
+
+async function friendsList(env: Env, me: string) {
+  const rows = await env.DB.prepare(
+    `SELECT f.status, f.user_id, f.friend_id, u.id, u.name, u.elo,
+            json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame
+       FROM friends f JOIN users u ON u.id = CASE WHEN f.user_id = ? THEN f.friend_id ELSE f.user_id END
+       LEFT JOIN profiles p ON p.user_id = u.id
+      WHERE (f.user_id = ? AND f.status = 'accepted') OR (f.status = 'pending' AND (f.user_id = ? OR f.friend_id = ?))`,
+  ).bind(me, me, me, me).all<{ status: string; user_id: string; friend_id: string; id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
+  const card = (r: (typeof rows.results)[number]) => ({ id: r.id, name: r.name, elo: r.elo,
+    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' });
+  const friends = rows.results.filter((r) => r.status === 'accepted').map(card);
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
+  const online: string[] = friends.length
+    ? await (await lobby.fetch('https://lobby/online', { method: 'POST', body: JSON.stringify(friends.map((f) => f.id)) })).json()
+    : [];
+  return {
+    friends: friends.map((f) => ({ ...f, online: online.includes(f.id) })).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)),
+    incoming: rows.results.filter((r) => r.status === 'pending' && r.friend_id === me).map(card),
+    outgoing: rows.results.filter((r) => r.status === 'pending' && r.user_id === me).map(card),
+  };
+}
+
+async function notify(env: Env, to: string, msg: unknown) {
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
+  await lobby.fetch('https://lobby/notify', { method: 'POST', body: JSON.stringify({ to, msg }) });
+}
+
+async function addFriend(env: Env, me: { id: string; name: string }, req: Request) {
+  const name = String((await body(req)).name ?? '').trim();
+  const other = await env.DB.prepare('SELECT id FROM users WHERE name = ? COLLATE NOCASE').bind(name).first<{ id: string }>();
+  if (!other) throw new HttpError(404, 'Aucun joueur avec ce pseudo.');
+  if (other.id === me.id) throw new HttpError(400, 'C\u2019est ton propre pseudo !');
+  const existing = await env.DB.prepare('SELECT user_id, status FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)')
+    .bind(me.id, other.id, other.id, me.id).all<{ user_id: string; status: string }>();
+  if (existing.results.some((r) => r.status === 'accepted')) throw new HttpError(409, 'Vous êtes déjà amis.');
+  if (existing.results.some((r) => r.user_id === me.id)) throw new HttpError(409, 'Demande déjà envoyée.');
+  if (existing.results.some((r) => r.user_id === other.id)) return acceptFriend(env, me, other.id);   // il m'avait déjà demandé
+  await env.DB.prepare("INSERT INTO friends (user_id, friend_id, status, created_at) VALUES (?, ?, 'pending', ?)")
+    .bind(me.id, other.id, Date.now()).run();
+  await notify(env, other.id, { t: 'friend-request', from: me.name });
+  return friendsList(env, me.id);
+}
+
+async function acceptFriend(env: Env, me: { id: string; name: string }, otherId: string) {
+  const pending = await env.DB.prepare("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND status = 'pending'")
+    .bind(otherId, me.id).first();
+  if (!pending) throw new HttpError(404, 'Demande introuvable.');
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE friends SET status = 'accepted' WHERE user_id = ? AND friend_id = ?").bind(otherId, me.id),
+    env.DB.prepare("INSERT OR REPLACE INTO friends (user_id, friend_id, status, created_at) VALUES (?, ?, 'accepted', ?)").bind(me.id, otherId, now),
+  ]);
+  await notify(env, otherId, { t: 'friend-accepted', by: me.name });
+  return friendsList(env, me.id);
+}
+
+async function removeFriend(env: Env, me: string, otherId: string) {
+  await env.DB.prepare('DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)')
+    .bind(me, otherId, otherId, me).run();
+  return friendsList(env, me);
+}
+
+async function recentGames(env: Env, me: string) {
+  const rows = await env.DB.prepare(
+    `SELECT g.id, g.result, g.reason, g.rated, g.base, g.inc, g.white_delta, g.black_delta, g.ended_at, g.white_id, g.black_id,
+            w.name AS white, b.name AS black, length(g.moves) - length(replace(g.moves, ' ', '')) + 1 AS plies
+       FROM games g LEFT JOIN users w ON w.id = g.white_id LEFT JOIN users b ON b.id = g.black_id
+      WHERE g.white_id = ? OR g.black_id = ? ORDER BY g.ended_at DESC LIMIT 50`,
+  ).bind(me, me).all<{ white_id: string; rated: number; white_delta: number; black_delta: number }>();
+  // Elo après chaque partie : on part de l'Elo actuel et on remonte le temps
+  let elo = (await env.DB.prepare('SELECT elo FROM users WHERE id = ?').bind(me).first<{ elo: number }>())!.elo;
+  return rows.results.map((g) => {
+    const after = elo;
+    elo -= g.white_id === me ? g.white_delta : g.black_delta;
+    return { ...g, elo_after: after };
+  });
+}
+
+function socket(env: Env, ns: DurableObjectNamespace, name: string, req: Request, player: Player) {
+  const headers = new Headers(req.headers);
+  headers.set('X-Player', JSON.stringify(player));
+  return ns.get(ns.idFromName(name)).fetch(new Request(req.url, { headers }));
+}
+
+async function route(env: Env, req: Request, path: string) {
+  const m = req.method;
+  if (m === 'GET' && path === '/api/health') return { ok: true, google: !!env.GOOGLE_CLIENT_ID };
+  if (m === 'POST' && path === '/api/register') return register(env, req);
+  if (m === 'POST' && path === '/api/login') return login(env, req);
+  if (m === 'POST' && path === '/api/google') return google(env, req);
+
+  if (m === 'GET' && path === '/api/leaderboard') {
+    let meId: string | null = null;
+    try { meId = (await currentUser(env, req)).id; } catch { /* visiteur */ }
+    return leaderboard(env, meId);
+  }
+
+  // Déconnexion : marche même si la session a déjà expiré, et efface toujours le cookie.
+  if (m === 'POST' && path === '/api/logout') {
+    const { token } = readToken(req);
+    if (/^[0-9a-f]{64}$/.test(token))
+      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+    return new WithCookie({ ok: true }, sessionCookie(req, '', 0));
+  }
+
+  const me = await currentUser(env, req);
+  if (m === 'GET' && path === '/api/me') return new WithCookie(await account(env, me.id), await renewSession(env, req, me));
+  if (m === 'POST' && path === '/api/games/code') return { code: newCode() };
+  if (m === 'GET' && path === '/api/games') return recentGames(env, me.id);
+  if (m === 'GET' && path === '/api/friends') return friendsList(env, me.id);
+  if (m === 'POST' && path === '/api/friends') return addFriend(env, me, req);
+  if (m === 'POST' && path === '/api/friends/accept') return acceptFriend(env, me, String((await body(req)).id ?? ''));
+  if (m === 'DELETE' && path.startsWith('/api/friends/')) return removeFriend(env, me.id, path.slice('/api/friends/'.length));
+  if (m === 'POST' && path === '/api/act') return act(env, me.id, await body(req));
+  if (m === 'PUT' && path === '/api/password') return changePassword(env, req, me);
+  if (m === 'PUT' && path === '/api/level') return chooseLevel(env, me.id, (await body(req)).level);
+  if (m === 'PUT' && path === '/api/details') {
+    const b = await body(req);
+    const text = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max) || null;
+    const gender = ['f', 'm', 'x'].includes(String(b.gender)) ? String(b.gender) : null;
+    let birthday = String(b.birthday ?? '') || null;
+    if (birthday) {
+      const d = new Date(birthday + 'T00:00:00Z');
+      const age = (Date.now() - d.getTime()) / (365.25 * 86400000);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || isNaN(age) || age > 110) throw new HttpError(400, 'Date de naissance invalide.');
+      if (age < 13) throw new HttpError(400, 'SHMD Chess est réservé aux 13 ans et plus.');
+    } else birthday = null;
+    const phone = text(b.phone, 20);
+    if (phone && !/^\+?[0-9 ().-]{6,20}$/.test(phone)) throw new HttpError(400, 'Numéro de téléphone invalide.');
+    await env.DB.prepare('UPDATE users SET first_name = ?, gender = ?, birthday = ?, country = ?, city = ?, phone = ?, contact_ok = ?, bio = ? WHERE id = ?')
+      .bind(text(b.firstName, 40), gender, birthday, text(b.country, 40), text(b.city, 40), phone, b.contactOk ? 1 : 0, text(b.bio, 160), me.id).run();
+    return account(env, me.id);
+  }
+  if (m === 'PUT' && path === '/api/name') {
+    const name = cleanName((await body(req)).name);
+    if (name.toLowerCase() !== me.name.toLowerCase() && await nameTaken(env, name)) throw new HttpError(409, 'Ce pseudo est déjà pris.');
+    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, me.id).run();
+    return account(env, me.id);
+  }
+  throw new HttpError(404, 'Introuvable.');
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const origin = req.headers.get('Origin') ?? '';
+    const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).includes(origin);
+    const cors: Record<string, string> = allowed ? {
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Max-Age': '86400',
+      Vary: 'Origin',
+    } : {};
+    if (req.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers: cors });
+
+    const path = new URL(req.url).pathname;
+    // Connexions temps réel (WebSocket) : salon et parties
+    if (req.headers.get('Upgrade') === 'websocket') {
+      if (origin && !allowed) return new Response('Origine refusée', { status: 403 });
+      try {
+        const me = await currentUser(env, req);
+        const player = await playerOf(env, me.id);
+        if (path === '/api/lobby') return socket(env, env.LOBBY, 'main', req, player);
+        const m = path.match(/^\/api\/play\/([A-Z0-9]{6})$/);
+        if (m) {
+          const url = new URL(req.url);
+          url.searchParams.set('code', m[1]);
+          return socket(env, env.ROOM, m[1], new Request(url, req), player);
+        }
+        return new Response('Introuvable', { status: 404 });
+      } catch (e) {
+        return new Response(e instanceof HttpError ? e.message : 'Erreur', { status: e instanceof HttpError ? e.status : 500 });
+      }
+    }
+    // Avec un cookie, on refuse les requêtes qui modifient quelque chose depuis un autre site.
+    if (req.method !== 'GET' && origin && !allowed)
+      return Response.json({ error: 'Origine refusée.' }, { status: 403 });
+    try {
+      const out = await route(env, req, path);
+      if (out instanceof WithCookie) {
+        const headers = new Headers(cors);
+        if (out.cookie) headers.append('Set-Cookie', out.cookie);
+        headers.set('Cache-Control', 'no-store');
+        return Response.json(out.data, { headers });
+      }
+      return Response.json(out, { headers: cors });
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      const error = e instanceof HttpError ? e.message : 'Erreur du serveur.';
+      if (status === 500) console.error(e);
+      return Response.json({ error }, { status, headers: cors });
+    }
+  },
+};
