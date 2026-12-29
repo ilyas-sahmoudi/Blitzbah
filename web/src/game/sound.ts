@@ -5,6 +5,7 @@ import { duckMusic } from './musicEngine';
 const FILES = {
   move: '/sounds/move.wav', capture: '/sounds/capture.wav', check: '/sounds/check.wav',
   win: '/sounds/victory.mp3', loss: '/sounds/defeat.wav', draw: '/sounds/draw.wav',
+  tick: '/sounds/tick.wav', tab: '/sounds/tab.wav',
 } as const;
 export type Sound = keyof typeof FILES;
 export type Outcome = 'win' | 'loss' | 'draw' | null;
@@ -49,6 +50,27 @@ async function start(kind: Sound, volume: number) {
 
 export function play(kind: 'move' | 'capture' | 'check') {
   if (on) start(kind, 0.9);
+}
+
+// Sons de l'interface : un « tic » en faisant défiler, un petit son en changeant d'onglet.
+let lastUi = 0;
+export function ui(kind: 'tick' | 'tab') {
+  const now = performance.now();
+  if (!on || now - lastUi < (kind === 'tick' ? 90 : 40)) return;
+  lastUi = now;
+  start(kind, kind === 'tick' ? 0.35 : 0.6);
+}
+
+// Un « tic » tous les 160 pixels de défilement de la page.
+export function useScrollTicks() {
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - last) >= 160) { last = window.scrollY; ui('tick'); }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 }
 
 // Musique de fin : la musique de fond se tait pendant ce temps.

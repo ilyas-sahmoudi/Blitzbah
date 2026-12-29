@@ -1,11 +1,15 @@
-// Musique : une ambiance « sigma » pour les parties et une playlist classique pour les menus.
+// Musique : l'ambiance Focus par défaut (3 morceaux originaux et Clair de lune), une ambiance « sigma » et une playlist classique.
 // Les réglages restent dans le navigateur ; le joueur peut choisir l'autre ambiance partout.
-export type Mood = 'sigma' | 'classique';
+export type Mood = 'focus' | 'sigma' | 'classique';
 export type Scene = 'game' | 'menu';
 export interface Track { id: string; mood: Mood; title: string; by: string; src: string }
 
 const classic = (id: string, title: string, by: string): Track => ({ id, mood: 'classique', title, by, src: `/music/${id}.mp3` });
 export const TRACKS: Track[] = [
+  { id: 'nuit-profonde', mood: 'focus', title: 'Nuit profonde', by: 'SHMD Chess', src: '/music/nuit-profonde.mp3' },
+  { id: 'abysse', mood: 'focus', title: 'Abysse', by: 'SHMD Chess', src: '/music/abysse.mp3' },
+  { id: 'brume', mood: 'focus', title: 'Brume', by: 'SHMD Chess', src: '/music/brume.mp3' },
+  { id: 'clair-de-lune-focus', mood: 'focus', title: 'Clair de lune (SHMD Focus)', by: 'SHMD Chess, d\u2019après Debussy', src: '/music/clair-de-lune-focus.mp3' },
   { id: 'sigma', mood: 'sigma', title: 'Sigma', by: 'SHMD Chess', src: '/music/sigma.mp3' },
   classic('clair-de-lune-beethoven', 'Sonate au clair de lune', 'Beethoven'),
   classic('fur-elise', 'Für Elise', 'Beethoven'),
@@ -22,12 +26,13 @@ export const TRACKS: Track[] = [
   classic('arabesque-1', 'Première arabesque', 'Debussy'),
 ];
 export const MOODS: { id: Mood; label: string; icon: string }[] = [
+  { id: 'focus', label: 'Focus', icon: '🧠' },
   { id: 'sigma', label: 'Sigma', icon: '🌑' },
   { id: 'classique', label: 'Classique', icon: '🎼' },
 ];
 
 export interface MusicPrefs { on: boolean; volume: number; game: Mood; menu: Mood }
-export const DEFAULT_PREFS: MusicPrefs = { on: true, volume: 0.25, game: 'sigma', menu: 'classique' };
+export const DEFAULT_PREFS: MusicPrefs = { on: true, volume: 0.25, game: 'focus', menu: 'focus' };
 const KEY = 'shmd.music';
 
 // Lecture tolérante : une valeur abîmée ou ancienne redonne les réglages par défaut.

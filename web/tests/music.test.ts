@@ -7,7 +7,7 @@ import { DEFAULT_PREFS, nextTrack, parsePrefs, TRACKS, tracksOf } from '../src/s
 const file = (src: string) => new URL('../public' + src, import.meta.url);
 
 test('chaque morceau et chaque son existe, et reste sous 5 Mo', () => {
-  const sounds = ['move.wav', 'capture.wav', 'check.wav', 'defeat.wav', 'draw.wav', 'victory.mp3'].map((f) => '/sounds/' + f);
+  const sounds = ['move.wav', 'capture.wav', 'check.wav', 'defeat.wav', 'draw.wav', 'victory.mp3', 'tick.wav', 'tab.wav'].map((f) => '/sounds/' + f);
   for (const src of [...TRACKS.map((t) => t.src), ...sounds]) {
     assert.ok(existsSync(file(src)), src);
     const { size } = statSync(file(src));
@@ -16,9 +16,10 @@ test('chaque morceau et chaque son existe, et reste sous 5 Mo', () => {
   assert.equal(new Set(TRACKS.map((t) => t.id)).size, TRACKS.length);
 });
 
-test('sigma en partie, classique dans les menus', () => {
-  assert.equal(DEFAULT_PREFS.game, 'sigma');
-  assert.equal(DEFAULT_PREFS.menu, 'classique');
+test('ambiance Focus par défaut, en partie et dans les menus', () => {
+  assert.equal(DEFAULT_PREFS.game, 'focus');
+  assert.equal(DEFAULT_PREFS.menu, 'focus');
+  assert.equal(tracksOf('focus').length, 4);
   assert.equal(tracksOf('sigma').length, 1);
   assert.equal(tracksOf('classique').length, 13);
 });

@@ -63,3 +63,9 @@ chords.forEach((c, i) => {
   if (i === 8 || last) { noise(x, at, 0.45, 0.1, 6500); timpani(x, at, 38, 1); }
 });
 save('victory.wav', master(reverb(x, 0.24, 0.82), { rms: 0.13, peak: 0.89, fadeOut: 1.2 }), false);
+
+// Interface : « tic » de défilement et petit son de changement d'onglet
+x = track(0.09); wood(x, 0.001, { pitch: 2.4, amp: 0.35, body: 0.25 });
+save('tick.wav', master(x, { peak: 0.35, fadeOut: 0.02 }));
+x = track(0.45); wood(x, 0.001, { pitch: 1.8, amp: 0.4, body: 0.4 }); piano(x, 0.012, 0.18, 96, 0.35);
+save('tab.wav', master(reverb(x, 0.15, 0.4), { peak: 0.45, fadeOut: 0.15 }));

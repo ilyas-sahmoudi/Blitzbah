@@ -4,6 +4,7 @@ import { LevelDialog } from './components/LevelPicker';
 import { Toasts } from './components/Toast';
 import { TopBar, type Tab } from './components/TopBar';
 import { setMusicScene } from './game/musicEngine';
+import { ui, useScrollTicks } from './game/sound';
 import type { Setup } from './game/useGame';
 import type { OnlineSetup } from './game/useOnlineGame';
 import { Game } from './pages/Game';
@@ -62,7 +63,8 @@ export function App() {
     if (session) connectLobby(); else disconnectLobby();
   }, [session?.user.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const openTab = (t: Tab) => { setTab(t); setInGame(false); };
+  const openTab = (t: Tab) => { if (t !== tab || inGame) ui('tab'); setTab(t); setInGame(false); };
+  useScrollTicks();
   const startAI = (setup: Setup) => { setGame({ kind: 'ai', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   const startOnline = (setup: OnlineSetup) => { setGame({ kind: 'online', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   useEffect(() => onMatch((m) => startOnline({ code: m.code })), []);

@@ -6,6 +6,13 @@ Aucun enregistrement du commerce : tout est joué par le synthétiseur du projet
 
 Créés pour SHMD Chess
   sigma.mp3                     morceau original
+  nuit-profonde.mp3, abysse.mp3, brume.mp3
+                                morceaux originaux, calmes et sombres (tools/audio/focus) :
+                                piano du projet, nappes, pluie ou vent, battements binauraux
+  clair-de-lune-focus.mp3       « Clair de lune (SHMD Focus) » : Debussy (domaine public)
+                                joué par le synthétiseur du projet, avec une pluie douce
+                                et des battements binauraux (alpha, 10 Hz) fabriqués ici
+  sounds/tick.wav, tab.wav      sons originaux (défilement, changement d'onglet)
   sounds/*.wav                  sons originaux (coup, prise, échec, défaite, nulle)
   sounds/victory.mp3            « Ode à la joie » de Beethoven, arrangement original
 
