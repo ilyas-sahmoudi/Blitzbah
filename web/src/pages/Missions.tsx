@@ -32,7 +32,7 @@ export function Missions() {
       </div>
       <span className="m-reward">{reward(x)}</span>
       {x.claimed ? <span className="equipped-label">✓</span> :
-        <button className="btn btn-gold" disabled={!x.done} onClick={() => take(x.id, x)}>{x.done ? 'Réclamer' : 'En cours'}</button>}
+        <button className={`btn btn-gold ${x.done ? 'ready' : ''}`} disabled={!x.done} onClick={() => take(x.id, x)}>{x.done ? 'Réclamer' : 'En cours'}</button>}
     </div>
   );
   return (
@@ -63,7 +63,7 @@ export function Missions() {
               <small>{t.text}</small>
               <small>{t.value}/{t.goal}</small>
               {t.claimed ? <span className="equipped-label">✓ {t.gems} 💎</span> :
-                <button className="btn btn-gold" disabled={!t.done} onClick={() => take(t.id, { gems: t.gems })}>{t.gems} 💎</button>}
+                <button className={`btn btn-gold ${t.done ? 'ready' : ''}`} disabled={!t.done} onClick={() => take(t.id, { gems: t.gems })}>{t.gems} 💎</button>}
             </div>
           ))}
         </div>

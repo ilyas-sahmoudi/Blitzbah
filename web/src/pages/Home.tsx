@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DAILY_PUZZLE } from '../../../shared/economy';
 import { ITEMS } from '../../../shared/catalog';
-import { useMissions } from '../store/missions';
+import { useClaimable, useMissions } from '../store/missions';
 import './Home.css';
 
 export interface HomeActions {
@@ -23,6 +23,7 @@ interface Slide {
 export function Home({ play, resume, openTab }: HomeActions) {
   // Tout ce que montre l'accueil vient des vraies données du jeu : missions du jour, boutique, puzzle du jour.
   const { daily } = useMissions();
+  const claimable = useClaimable();
   const done = daily.filter((m) => m.done).length;
   const next = daily.find((m) => !m.done) ?? daily.find((m) => !m.claimed);
   const reward = (m: { coins: number; gems?: number }) => `${m.coins} 🪙` + (m.gems ? ` et ${m.gems} 💎` : '');
@@ -71,6 +72,7 @@ export function Home({ play, resume, openTab }: HomeActions) {
           <span className="tile-sub">Contre l'IA · En ligne · À deux</span>
         </button>
         <button className="tile tile-missions" onClick={() => openTab('missions')}>
+          {claimable > 0 && <span className="dot tile-dot">{claimable}</span>}
           <span className="tile-icon">🎯</span>
           <span className="tile-title">Missions</span>
           <span className="tile-sub">{done} / {daily.length} aujourd'hui</span>

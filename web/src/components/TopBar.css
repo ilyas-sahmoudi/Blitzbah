@@ -46,6 +46,8 @@
   font-size: 17px; color: var(--muted); white-space: nowrap; transition: background 0.2s, color 0.2s; }
 .tab:hover { color: var(--text); }
 .tab.active { color: #2a1700; background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.tab-dot { top: -5px; right: -4px; color: #fff; animation: dot-pulse 1.6s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { transform: scale(1.15); } }
 .tab-badge {
   position: absolute; top: -9px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 8px;
   background: var(--gold); color: #2a1700; font-size: 11px; font-weight: 800; white-space: nowrap;

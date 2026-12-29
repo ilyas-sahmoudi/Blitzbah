@@ -229,3 +229,8 @@ html[data-theme='bleu'] .tile-ranking { background: linear-gradient(140deg, #2f5
 html[data-theme='bleu'] .evalbar { background: #12256a; }
 html[data-theme='bleu'] .eval-white { background: linear-gradient(180deg, #ffffff, #c9d7ff); }
 html[data-theme='bleu'] .evalbar span { color: #06123d; }
+
+/* Pastilles rouges des récompenses à réclamer */
+.missions .btn-gold.ready { position: relative; }
+.missions .btn-gold.ready::after { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px var(--bg-0); animation: dot-pulse 1.6s ease-in-out infinite; }

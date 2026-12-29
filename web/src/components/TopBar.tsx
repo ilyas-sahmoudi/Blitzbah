@@ -7,6 +7,7 @@ import { MusicPanel } from './MusicPlayer';
 import { ThemePicker } from './ThemePicker';
 import { useMusic } from '../game/musicEngine';
 import { useClaimable } from '../store/missions';
+import { openDailyGift, useGiftAvailable } from './DailyGift';
 import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
 import './TopBar.css';
@@ -25,6 +26,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const p = useProfile();
   const look = useCosmetics();
   const claimable = useClaimable();
+  const gift = useGiftAvailable();
   const session = useSession();
   const music = useMusic();
   const [panel, setPanel] = useState<'auth' | 'menu' | 'theme' | 'music' | null>(null);
@@ -51,8 +53,8 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           </div>
         </div>
         <div className="top-icons">
-          <button className="icon-btn" title="Récompenses à réclamer" onClick={() => onTab('missions')}>
-            🎁{claimable > 0 && <span className="dot">{claimable}</span>}
+          <button className="icon-btn" title={gift ? 'Cadeau du jour à récupérer' : 'Récompenses à réclamer'} onClick={() => (gift ? openDailyGift() : onTab('missions'))}>
+            🎁{claimable + (gift ? 1 : 0) > 0 && <span className="dot">{claimable + (gift ? 1 : 0)}</span>}
           </button>
           <button className={`icon-btn ${music.status === 'playing' ? 'sound-on' : ''}`} title="Musique" onClick={() => setPanel('music')}>🎵</button>
           <button className="icon-btn" title="Thème" onClick={() => setPanel('theme')}>🎨</button>
@@ -74,6 +76,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           <button key={t.id} className={`tab ${tab === t.id ? 'active' : ''}`} onClick={() => onTab(t.id)}>
             {t.label}
             {t.badge && <span className="tab-badge">{t.badge}</span>}
+            {t.id === 'missions' && claimable > 0 && <span className="dot tab-dot" aria-label={`${claimable} récompense(s) à réclamer`}>{claimable}</span>}
           </button>
         ))}
       </nav>

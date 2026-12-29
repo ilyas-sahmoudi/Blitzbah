@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DAILY_GIFTS, giftStatus } from '../../../shared/economy';
 import { ui } from '../game/sound';
 import { useProfile } from '../store/profile';
 import { act } from '../store/wallet';
 import './DailyGift.css';
+
+// Le bouton 🎁 de la barre du haut peut rouvrir la fenêtre après « Plus tard »
+const openers = new Set<() => void>();
+export const openDailyGift = () => openers.forEach((f) => f());
+export const useGiftAvailable = () => giftStatus(useProfile()).available;
 
 // Cadeau du jour : s'ouvre à la première visite de chaque jour (après minuit) tant qu'il n'est pas récupéré.
 export function DailyGift() {
@@ -12,6 +17,7 @@ export function DailyGift() {
   const [closed, setClosed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [got, setGot] = useState<{ coins: number; gems: number } | null>(null);
+  useEffect(() => { const f = () => { setGot(null); setClosed(false); }; openers.add(f); return () => { openers.delete(f); }; }, []);
   if (closed || (!st.available && !got)) return null;
 
   const day = st.day;          // après la récupération, giftStatus donne le jour récupéré
