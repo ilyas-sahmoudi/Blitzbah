@@ -334,7 +334,7 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
   switch (type) {
     case 'buy': case 'equip': action = { type, item: String(b.item ?? '') }; break;
     case 'claim': action = { type, id: String(b.id ?? '') }; break;
-    case 'rush-start': case 'rush-end': action = { type }; break;
+    case 'rush-start': case 'rush-end': case 'daily-gift': action = { type }; break;
     case 'game': {
       // le serveur rejoue la partie : seul un vrai mat compte comme victoire
       const { state, line } = await replay(b.moves);

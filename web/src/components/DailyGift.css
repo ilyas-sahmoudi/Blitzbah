@@ -1,0 +1,21 @@
+.dialog.gift-dialog { max-width: 660px; width: calc(100vw - 32px); text-align: center; }
+.gift-head h2 { margin: 6px 0 4px; }
+.gift-box { display: inline-block; font-size: 46px; animation: gift-bounce 1.6s ease-in-out infinite; }
+@keyframes gift-bounce { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-8px) rotate(-6deg); } 60% { transform: translateY(0) rotate(5deg); } }
+.gift-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 8px; margin: 18px 0 20px; }
+.gift-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel-light); }
+.gift-n { font-size: 11px; white-space: nowrap; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.gift-icon { font-size: 22px; line-height: 1.2; }
+.gift-amount { font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.gift-day.done { opacity: 0.55; }
+.gift-day.done .gift-icon { color: var(--green, #3ddc84); font-weight: 800; }
+.gift-day.today { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold), 0 0 22px var(--violet-glow, rgba(139, 61, 255, 0.4));
+  transform: translateY(-3px); animation: gift-glow 1.8s ease-in-out infinite; }
+@keyframes gift-glow { 50% { box-shadow: 0 0 0 2px var(--gold), 0 0 6px var(--violet-glow, rgba(139, 61, 255, 0.4)); } }
+.gift-day.big .gift-icon { font-size: 26px; }
+@media (max-width: 560px) {
+  .gift-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gift-day.big { grid-column: span 2; }
+}
+@media (prefers-reduced-motion: reduce) { .gift-box, .gift-day.today { animation: none; } }

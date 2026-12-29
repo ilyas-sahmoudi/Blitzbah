@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Avatar } from './components/Avatar';
+import { DailyGift } from './components/DailyGift';
 import { LevelDialog } from './components/LevelPicker';
 import { Toasts } from './components/Toast';
 import { TopBar, type Tab } from './components/TopBar';
@@ -56,7 +57,8 @@ export function App() {
   const [levelLater, setLevelLater] = useState(false);
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
 
-  useEffect(() => { refreshAccount(); }, []);
+  const [accountReady, setAccountReady] = useState(false);
+  useEffect(() => { refreshAccount().finally(() => setAccountReady(true)); }, []);
   useEffect(() => setMusicScene(inGame && game ? 'game' : 'menu'), [inGame, !!game]);   // eslint-disable-line react-hooks/exhaustive-deps
   // le salon en ligne suit la connexion au compte
   useEffect(() => {
@@ -100,6 +102,7 @@ export function App() {
                    onQuick={(base, inc) => { setChoosing(false); joinQueue(base, inc); }} />
       )}
       <Searching />
+      {accountReady && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {session?.user.needLevel && !levelLater && !inGame && !choosing && !lobby.queue && <LevelDialog onClose={() => setLevelLater(true)} />}
       {inv && (
         <div className="overlay">

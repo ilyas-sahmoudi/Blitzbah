@@ -20,6 +20,7 @@ export interface Wallet {
   progress?: Progress;
   solved?: string[];
   myPuzzles?: { id: string; mate: number; moves: string[]; solution: string[]; own?: boolean }[];
+  gift?: { last: string; streak: number };     // cadeau du jour : dernier jour récupéré et série (1 à 7)
 }
 
 export interface Mission { id: string; text: string; stat: Stat; goal: number; coins: number; gems?: number; xp: number }
@@ -64,6 +65,11 @@ export function onlineReward(rated: boolean, win: boolean | null) {
 }
 export const PUZZLE_COINS: Record<number, number> = { 1: 5, 2: 10, 3: 15 };
 export const DAILY_PUZZLE = { coins: 30, gems: 1 };
+// Cadeau du jour : une série de 7 jours, qui repart au jour 1 si on manque un jour (minuit, heure du Maroc / UTC).
+export const DAILY_GIFTS: { coins: number; gems: number }[] = [
+  { coins: 50, gems: 0 }, { coins: 75, gems: 0 }, { coins: 100, gems: 0 }, { coins: 0, gems: 1 },
+  { coins: 150, gems: 0 }, { coins: 200, gems: 0 }, { coins: 300, gems: 3 },
+];
 export const RUSH_TIME = 180;
 const MAX_AI_REWARDS = 30;        // parties contre l'IA récompensées par jour
 const MAX_RUSH_PUZZLES = 300;     // puzzles de rush comptés par jour
@@ -87,6 +93,14 @@ export function dailyMissions(d = dayKey()) {
     if (!out.some((o) => o.stat === m.stat)) out.push(m);
   }
   return out;
+}
+
+// Où en est le cadeau du jour : disponible ou non, et quel jour de la série
+export function giftStatus(w: Pick<Wallet, 'gift'>, now = new Date()) {
+  const today = dayKey(now), yesterday = dayKey(new Date(now.getTime() - 86400000));
+  const g = w.gift;
+  if (g && g.last === today) return { available: false, day: g.streak };
+  return { available: true, day: g && g.last === yesterday ? (g.streak % DAILY_GIFTS.length) + 1 : 1 };
 }
 
 // Compteurs remis à zéro quand le jour ou la semaine change
@@ -118,7 +132,8 @@ export type Action =
   | { type: 'puzzle'; id: string; mate: number; daily?: boolean; rush?: boolean }
   | { type: 'rush-start' }
   | { type: 'rush-end' }
-  | { type: 'own-puzzle'; moves: string[] };
+  | { type: 'own-puzzle'; moves: string[] }
+  | { type: 'daily-gift' };
 
 export interface Outcome { wallet: Wallet; error?: string; gain?: { coins: number; gems: number; xp: number }; events: string[] }
 
@@ -224,6 +239,14 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
       w = { ...w, progress: { ...w.progress!, rush: undefined } };
       break;
     }
+    case 'daily-gift': {
+      const st = giftStatus(w, now);
+      if (!st.available) return fail('Cadeau déjà récupéré aujourd\u2019hui. Reviens demain !');
+      const g = DAILY_GIFTS[st.day - 1];
+      give({ coins: g.coins, gems: g.gems, xp: 10 });
+      w = { ...w, gift: { last: dayKey(now), streak: st.day } };
+      break;
+    }
     case 'own-puzzle': {
       const p = { id: 'own-' + now.getTime(), mate: 1, moves: a.moves.slice(0, -1), solution: a.moves.slice(-1), own: true };
       w = { ...w, myPuzzles: [p, ...(w.myPuzzles ?? [])].slice(0, 30) };
@@ -242,7 +265,11 @@ export function sanitizeGuest(raw: Partial<Wallet> | null | undefined): Wallet {
     const it = findItem(id);
     if (it && it.cat === cat && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
   }
-  return { coins: num(raw?.coins, 500, 100), gems: num(raw?.gems, 10, 5), xp: num(raw?.xp, 2000, 0), owned, equipped };
+  // le cadeau déjà récupéré en invité suit le joueur : pas de deuxième cadeau le même jour
+  const g = raw?.gift;
+  const gift = g && typeof g.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.last) && Number.isInteger(g.streak) && g.streak >= 1 && g.streak <= DAILY_GIFTS.length
+    ? { last: g.last, streak: g.streak } : undefined;
+  return { coins: num(raw?.coins, 500, 100), gems: num(raw?.gems, 10, 5), xp: num(raw?.xp, 2000, 0), owned, equipped, ...(gift ? { gift } : {}) };
 }
 
 export const newWallet = (): Wallet => ({ coins: 100, gems: 5, xp: 0, owned: [], equipped: { ...DEFAULT_EQUIPPED } });
