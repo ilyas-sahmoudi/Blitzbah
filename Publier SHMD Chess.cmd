@@ -5,11 +5,16 @@ cd /d "%~dp0"
 set WRANGLER="%~dp0server\node_modules\.bin\wrangler.cmd"
 set LOG="%~dp0_archives\publier.log"
 echo Publication du %date% %time% > %LOG%
-echo 1/2 - API (Cloudflare Workers)...
+rem CI=1 : wrangler applique les migrations sans attendre de confirmation
+set CI=1
 cd server
+echo 1/3 - Base de donnees : sauvegarde puis mise a jour (migrations)...
+call %WRANGLER% d1 export shmd-chess --remote --output "%~dp0_archives\base-avant-publication.sql" >> %LOG% 2>&1 || goto erreur
+call %WRANGLER% d1 migrations apply shmd-chess --remote >> %LOG% 2>&1 || goto erreur
+echo 2/3 - API (Cloudflare Workers)...
 call %WRANGLER% deploy >> %LOG% 2>&1 || goto erreur
 cd ..\web
-echo 2/2 - Site (Cloudflare Pages)...
+echo 3/3 - Site (Cloudflare Pages)...
 call npm run build >> %LOG% 2>&1 || goto erreur
 call %WRANGLER% pages deploy dist --project-name shmd-chess --branch main --commit-dirty=true >> %LOG% 2>&1 || goto erreur
 type %LOG%
