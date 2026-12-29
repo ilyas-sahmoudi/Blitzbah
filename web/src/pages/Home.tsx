@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { DAILY_PUZZLE } from '../../../shared/economy';
+import { ITEMS } from '../../../shared/catalog';
+import { useMissions } from '../store/missions';
 import './Home.css';
 
 export interface HomeActions {
@@ -18,11 +21,20 @@ interface Slide {
 }
 
 export function Home({ play, resume, openTab }: HomeActions) {
+  // Tout ce que montre l'accueil vient des vraies données du jeu : missions du jour, boutique, puzzle du jour.
+  const { daily } = useMissions();
+  const done = daily.filter((m) => m.done).length;
+  const next = daily.find((m) => !m.done) ?? daily.find((m) => !m.claimed);
+  const reward = (m: { coins: number; gems?: number }) => `${m.coins} 🪙` + (m.gems ? ` et ${m.gems} 💎` : '');
+  const promo = ITEMS.find((i) => i.oldPrice && i.oldPrice > i.price);
+  const money = (n: number, c: string) => `${n} ${c === 'gems' ? '💎' : '🪙'}`;
   const slides: Slide[] = [
     ...(resume ? [{ key: 'resume', kicker: 'Partie en cours', title: 'Reprendre la partie', text: 'Votre adversaire vous attend. Retournez sur l\u2019échiquier.', action: 'Reprendre', art: '♟', onClick: resume }] : []),
-    { key: 'defi', kicker: 'Défi du jour', title: 'Battez l\u2019IA Difficile avec les Noirs', text: 'Récompense : 150 🪙 et 2 💎. Le défi change chaque jour à minuit.', action: 'Relever le défi', art: '⚔️', onClick: play },
-    { key: 'shop', kicker: 'Nouveau en boutique', title: 'Plateau « Améthyste Royale »', text: 'Marbre violet et filets d\u2019or. Prix de lancement : 8 💎 au lieu de 12.', action: 'Voir la boutique', art: '💠', onClick: () => openTab('shop') },
-    { key: 'puzzle', kicker: 'Puzzle du jour', title: 'Mat en 2 : trouvez le coup !', text: 'Un nouveau puzzle chaque jour, avec 25 🪙 à la clé.', action: 'Résoudre', art: '🧩', onClick: () => openTab('puzzles') },
+    next
+      ? { key: 'mission', kicker: `Mission du jour · ${done} / ${daily.length}`, title: next.text, text: next.done ? 'Mission réussie : ta récompense t\u2019attend.' : `Récompense : ${reward(next)}. Les missions changent chaque jour à minuit.`, action: next.done ? 'Réclamer' : 'Voir les missions', art: '🎯', onClick: () => openTab('missions') }
+      : { key: 'mission', kicker: 'Missions du jour', title: 'Toutes les missions sont faites !', text: 'Reviens demain pour de nouvelles missions.', action: 'Jouer une partie', art: '🏆', onClick: play },
+    ...(promo ? [{ key: 'shop', kicker: 'Promo en boutique', title: `${promo.cat === 'board' ? 'Plateau' : 'Objet'} « ${promo.name} »`, text: `${promo.desc} Prix : ${money(promo.price, promo.currency)} au lieu de ${money(promo.oldPrice!, promo.currency)}.`, action: 'Voir la boutique', art: '💠', onClick: () => openTab('shop') }] : []),
+    { key: 'puzzle', kicker: 'Puzzle du jour', title: 'Trouve le mat du jour !', text: `Un nouveau puzzle chaque jour, avec ${reward(DAILY_PUZZLE)} à la clé.`, action: 'Résoudre', art: '🧩', onClick: () => openTab('puzzles') },
   ];
   const [index, setIndex] = useState(0);
   const slide = slides[index % slides.length];
@@ -61,7 +73,7 @@ export function Home({ play, resume, openTab }: HomeActions) {
         <button className="tile tile-missions" onClick={() => openTab('missions')}>
           <span className="tile-icon">🎯</span>
           <span className="tile-title">Missions</span>
-          <span className="tile-sub">2 / 3 aujourd'hui</span>
+          <span className="tile-sub">{done} / {daily.length} aujourd'hui</span>
         </button>
         <button className="tile tile-shop" onClick={() => openTab('shop')}>
           <span className="tile-icon">🛍️</span>
