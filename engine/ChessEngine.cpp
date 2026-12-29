@@ -176,19 +176,36 @@ int fromTable(int score, int ply) {
 
 EngineSettings EngineSettings::forLevel(int level) {
     EngineSettings s;
-    // Facile : voit un demi-coup et fait souvent une vraie faute (une pièce peut tomber).
-    // Moyen : voit 3 demi-coups, fait parfois une petite faute (un pion, une mauvaise case).
-    // Difficile : 5 demi-coups, sans faute. Très difficile : aussi loin que le temps le permet.
+    // 7 niveaux, du plus faible au plus fort :
+    //  0 Débutant : voit un demi-coup, joue souvent au hasard et laisse tomber des pièces (même la dame).
+    //  1 Novice   : un demi-coup, fait souvent une grosse faute (une pièce).
+    //  2 Facile   : un demi-coup, fait parfois une faute (une pièce légère au plus).
+    //  3 Moyen    : 2 demi-coups, fait parfois une petite faute (un pion, une mauvaise case).
+    //  4 Confirmé : 3 demi-coups, fait rarement une petite faute.
+    //  5 Difficile : 4 demi-coups, sans faute.
+    //  6 Expert   : aussi loin que le temps le permet.
     switch (level) {
     case 0:
-        s.maxDepth = 1; s.timeLimitMs = 300; s.randomMargin = 60;
-        s.mistakeChance = 35; s.mistakeMaxLoss = 600;
+        s.maxDepth = 1; s.timeLimitMs = 200; s.randomMargin = 150;
+        s.mistakeChance = 60; s.mistakeMaxLoss = 1000; s.useOpeningBook = false;
         break;
     case 1:
-        s.maxDepth = 3; s.timeLimitMs = 800; s.randomMargin = 25;
-        s.mistakeChance = 15; s.mistakeMaxLoss = 250;
+        s.maxDepth = 1; s.timeLimitMs = 300; s.randomMargin = 90;
+        s.mistakeChance = 45; s.mistakeMaxLoss = 700;
         break;
-    case 2:  s.maxDepth = 5;  s.timeLimitMs = 2000; break;
+    case 2:
+        s.maxDepth = 1; s.timeLimitMs = 300; s.randomMargin = 60;
+        s.mistakeChance = 30; s.mistakeMaxLoss = 400;
+        break;
+    case 3:
+        s.maxDepth = 2; s.timeLimitMs = 600; s.randomMargin = 35;
+        s.mistakeChance = 20; s.mistakeMaxLoss = 250;
+        break;
+    case 4:
+        s.maxDepth = 3; s.timeLimitMs = 800; s.randomMargin = 20;
+        s.mistakeChance = 10; s.mistakeMaxLoss = 150;
+        break;
+    case 5:  s.maxDepth = 4;  s.timeLimitMs = 1500; break;
     default: s.maxDepth = 30; s.timeLimitMs = 4000; break;
     }
     return s;

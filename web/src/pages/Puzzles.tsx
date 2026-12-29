@@ -42,7 +42,7 @@ function PuzzleBoard({ puzzle, onDone, compact = false }: {
     if (path.current && puzzle.solution[step] === uci) reply = puzzle.solution[step + 1] ?? null;
     else if (left > 1 && st.status === 'ongoing') {
       setStatus('wait');
-      const r = await askAI(next, 1);             // le défenseur est-il toujours maté à temps ?
+      const r = await askAI(next, 4);             // le défenseur est-il toujours maté à temps ? (Confirmé, 3 demi-coups)
       if (r.mate < 0 && -r.mate <= left - 1) { reply = r.move; path.current = false; }
     }
     if (!reply) {
@@ -57,7 +57,7 @@ function PuzzleBoard({ puzzle, onDone, compact = false }: {
 
   const showHint = async () => {
     if (path.current) setHint(puzzle.solution[step]);
-    else setHint((await askAI(moves, 1)).move);
+    else setHint((await askAI(moves, 4)).move);
   };
   const giveUp = () => { setMoves([...puzzle.moves, ...puzzle.solution]); setStatus('failed'); onDone(false, []); };
 

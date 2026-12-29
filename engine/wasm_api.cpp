@@ -59,7 +59,7 @@ __attribute__((export_name("game_state"))) const char* game_state(const char* mo
     return output.c_str();
 }
 
-// Coup de l'IA. level : 0 Facile, 1 Moyen, 2 Difficile, 3 Très difficile.
+// Coup de l'IA. level : 0 Débutant, 1 Novice, 2 Facile, 3 Moyen, 4 Confirmé, 5 Difficile, 6 Expert.
 // "mistake" : vrai si le niveau a choisi exprès un coup moins bon.
 __attribute__((export_name("best_move"))) const char* best_move(const char* moves, int level) {
     Board board;

@@ -1,7 +1,7 @@
 // API des comptes SHMD Chess : inscription, connexion (email ou Google) et sauvegarde du profil.
 import { apply, newWallet, sanitizeGuest, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS } from '../../shared/catalog';
-import { BOT_ELO, botId, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
+import { AI_LEVELS, BOT_ELO, botId, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
 import puzzlesData from '../../web/public/puzzles.json';
 import { engine } from './engine';
 import { Lobby, newCode } from './lobby';
@@ -347,7 +347,7 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
       if (agreed) win = null;
       else if (state.status === 'checkmate') win = state.turn !== color;
       else if (state.status !== 'ongoing') win = null;
-      action = { type, mode: ai ? 'ai' : 'local', level: Math.min(3, Math.max(0, Number(b.level) || 0)),
+      action = { type, mode: ai ? 'ai' : 'local', level: Math.min(AI_LEVELS.length - 1, Math.max(0, Number(b.level) || 0)),
         win: ai ? win : null, helped: !!b.helped, moves: Math.ceil(line.length / 2) };
       if (ai) {
         // L'IA à court de temps : le serveur ne peut pas le vérifier, la partie est gardée sans Elo.

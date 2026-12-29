@@ -297,7 +297,9 @@ void GameSession::stopEngines() {
 void GameSession::startAIIfNeeded() {
     if (finished || aiThinking || !isAIColor(currentBoard().sideToMove())) return;
 
-    EngineSettings settings = EngineSettings::forLevel(config.aiLevel);
+    // L'appli PC garde 4 niveaux : Facile, Moyen, Difficile, Expert → niveaux 2, 4, 5, 6 du moteur.
+    static const int ENGINE_LEVEL[4] = {2, 4, 5, 6};
+    EngineSettings settings = EngineSettings::forLevel(ENGINE_LEVEL[std::clamp(config.aiLevel, 0, 3)]);
     if (hasClock()) {
         // Avec une pendule, l'IA garde du temps pour la suite de la partie.
         qint64 budget = remainingMs(currentBoard().sideToMove()) / 30 +
@@ -330,7 +332,7 @@ void GameSession::onAIFinished() {
 void GameSession::startAnalysis() {
     // Analyse rapide de la position, pour la barre d'avantage (mode 2 joueurs).
     if (finished) return;
-    EngineSettings settings = EngineSettings::forLevel(1);
+    EngineSettings settings = EngineSettings::forLevel(4);
     settings.timeLimitMs = 400;
     settings.randomMargin = 0;
     settings.useOpeningBook = false;
@@ -358,7 +360,7 @@ void GameSession::setEvaluation(const SearchResult& result) {
 void GameSession::requestHint() {
     // Pas de conseil de l'IA contre une vraie personne.
     if (!canHumanMove() || hintWatcher.isRunning() || config.mode == GameMode::Online) return;
-    EngineSettings settings = EngineSettings::forLevel(2);
+    EngineSettings settings = EngineSettings::forLevel(5);
     settings.timeLimitMs = 1500;
     settings.useOpeningBook = true;
     Board position = currentBoard();

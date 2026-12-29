@@ -1,4 +1,4 @@
-// Étape 4 : niveaux de l'IA (profondeur 1/3/5/max, erreurs volontaires aux niveaux bas).
+// Niveaux de l'IA : 7 niveaux, de Débutant (profondeur 1, beaucoup d'erreurs) à Expert (profondeur max).
 // Compilation native (sans WebAssembly) : voir tools/test-engine.ps1.
 #include <cstdio>
 #include <string>
@@ -36,46 +36,56 @@ static double missRate(int level, const char* fen, const std::string& expected, 
 }
 
 int main() {
-    // Réglages des quatre niveaux
-    int depths[4] = {1, 3, 5, 30};
-    for (int l = 0; l < 4; l++) {
+    const int N = EngineSettings::LEVEL_COUNT;
+    CHECK(N == 7, "7 niveaux");
+    // Profondeur : jamais moins forte d'un niveau au suivant
+    int depths[7] = {1, 1, 1, 2, 3, 4, 30};
+    for (int l = 0; l < N; l++) {
         EngineSettings s = EngineSettings::forLevel(l);
         CHECK(s.maxDepth == depths[l], "niveau %d : profondeur max %d", l, s.maxDepth);
     }
-    CHECK(EngineSettings::forLevel(0).mistakeChance > EngineSettings::forLevel(1).mistakeChance &&
-          EngineSettings::forLevel(1).mistakeChance > 0, "erreurs volontaires : Facile > Moyen > 0");
-    CHECK(EngineSettings::forLevel(2).mistakeChance == 0 && EngineSettings::forLevel(3).mistakeChance == 0,
-          "aucune erreur volontaire en Difficile et Très difficile");
+    for (int l = 1; l < N; l++) {
+        EngineSettings a = EngineSettings::forLevel(l - 1), b = EngineSettings::forLevel(l);
+        CHECK(a.mistakeChance >= b.mistakeChance && a.randomMargin >= b.randomMargin,
+              "niveau %d fait au moins autant d'erreurs que le niveau %d", l - 1, l);
+    }
+    CHECK(EngineSettings::forLevel(4).mistakeChance > 0, "Confirmé fait encore de rares erreurs");
+    CHECK(EngineSettings::forLevel(5).mistakeChance == 0 && EngineSettings::forLevel(6).mistakeChance == 0,
+          "aucune erreur volontaire en Difficile et Expert");
 
     // Profondeur vraiment atteinte sur une position de milieu de partie (hors livre d'ouvertures)
     const char* middle = "r2q1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 10";
-    for (int l = 0; l < 4; l++) {
+    for (int l = 0; l < N; l++) {
         ChessEngine engine(EngineSettings::forLevel(l));
         SearchResult r = engine.search(at(middle));
-        bool good = l < 3 ? r.depthReached == depths[l] : r.depthReached >= 6;
+        bool good = l < 6 ? r.depthReached == depths[l] : r.depthReached >= 5;
         CHECK(good, "niveau %d : profondeur atteinte %d (%lld positions)", l, r.depthReached, r.nodes);
     }
 
-    // Une tour offerte : les forts la prennent toujours, Facile la laisse parfois.
+    // Une tour offerte : Difficile et Expert la prennent toujours, Confirmé aussi (une erreur coûte au plus 150).
     const char* freeRook = "4k3/8/8/3r4/4P3/8/8/4K3 w - - 0 1";
-    for (int l = 2; l < 4; l++) {
-        double miss = missRate(l, freeRook, "e4d5", 3);
+    for (int l = 4; l < N; l++) {
+        double miss = missRate(l, freeRook, "e4d5", l == 4 ? 60 : 3);
         CHECK(miss == 0, "niveau %d prend toujours la tour offerte", l);
     }
-    CHECK(missRate(1, freeRook, "e4d5", 60) == 0, "Moyen prend toujours la tour (une erreur coûte au plus 250)");
+    // Les petits niveaux la laissent de plus en plus souvent.
     int flagged = 0;
-    double easyMiss = missRate(0, freeRook, "e4d5", 300, &flagged);
-    CHECK(easyMiss > 0.15 && easyMiss < 0.6, "Facile laisse la tour %.0f %% du temps (attendu 15-60 %%)", easyMiss * 100);
-    CHECK(flagged > 0, "Facile signale ses erreurs volontaires (%d)", flagged);
+    double beginner = missRate(0, freeRook, "e4d5", 300, &flagged);
+    double novice = missRate(1, freeRook, "e4d5", 300);
+    double easy = missRate(2, freeRook, "e4d5", 300);
+    CHECK(beginner > 0.4, "Débutant laisse la tour %.0f %% du temps (attendu > 40 %%)", beginner * 100);
+    CHECK(novice > 0.2 && novice < beginner, "Novice la laisse %.0f %% du temps (moins que Débutant)", novice * 100);
+    CHECK(easy < novice, "Facile la laisse %.0f %% du temps (moins que Novice)", easy * 100);
+    CHECK(flagged > 0, "Débutant signale ses erreurs volontaires (%d)", flagged);
 
-    // Un pion offert : Moyen le laisse de temps en temps.
+    // Un pion offert : Moyen le laisse de temps en temps, Difficile jamais.
     const char* freePawn = "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1";
-    double mediumMiss = missRate(1, freePawn, "e4d5", 150);
-    CHECK(mediumMiss > 0.03 && mediumMiss < 0.4, "Moyen laisse le pion %.0f %% du temps (attendu 3-40 %%)", mediumMiss * 100);
-    CHECK(missRate(2, freePawn, "e4d5", 3) == 0, "Difficile prend toujours le pion");
+    double mediumMiss = missRate(3, freePawn, "e4d5", 150);
+    CHECK(mediumMiss > 0.03 && mediumMiss < 0.5, "Moyen laisse le pion %.0f %% du temps (attendu 3-50 %%)", mediumMiss * 100);
+    CHECK(missRate(5, freePawn, "e4d5", 3) == 0, "Difficile prend toujours le pion");
 
-    // Mat en un : même Facile ne le rate pas (pas d'erreur quand un mat est en vue).
-    CHECK(missRate(0, "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", 100) == 0, "Facile trouve toujours le mat en un");
+    // Mat en un : même Débutant ne le rate pas (pas d'erreur quand un mat est en vue).
+    CHECK(missRate(0, "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", 100) == 0, "Débutant trouve toujours le mat en un");
 
     std::printf(failures ? "\n%d test(s) en échec\n" : "\nTous les tests passent\n", failures);
     return failures ? 1 : 0;

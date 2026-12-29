@@ -11,7 +11,7 @@ export const enginePromise: Promise<Engine> = loadEngine();
 
 export interface Setup {
   mode: 'ai' | 'local';
-  level: number;          // 0 Facile … 3 Expert
+  level: number;          // 0 Débutant … 6 Expert
   color: 'w' | 'b';       // couleur du joueur contre l'IA
   base: number;           // secondes, 0 = sans limite
   inc: number;
@@ -27,7 +27,9 @@ export interface Result {
   elo?: EloChange;        // donné par le serveur, un peu après la fin
 }
 
-export const LEVELS = ['Facile', 'Moyen', 'Difficile', 'Expert'];
+export { AI_LEVELS as LEVELS } from '../../../shared/elo';
+// Niveau qui donne les conseils (« Indice ») : Difficile
+export const HINT_LEVEL = 5;
 
 export const DRAW_FROM = 40;   // demi-coups avant de pouvoir proposer la nulle à l'IA (le serveur a la même limite)
 
@@ -155,7 +157,7 @@ export function useGame(setup: Setup) {
   const requestHint = useCallback(() => {
     if (finished || isAITurn || thinking) return;
     usedHelp.current = true;
-    askAI(moves, 2).then((r) => setHint(r.move || null));
+    askAI(moves, HINT_LEVEL).then((r) => setHint(r.move || null));
   }, [finished, isAITurn, thinking, moves]);
 
   const resign = useCallback(() => {
@@ -173,7 +175,7 @@ export function useGame(setup: Setup) {
     if (setup.mode === 'local') { finish('Match nul', 'Nulle par accord des deux joueurs.', null); return true; }
     if (moves.length < DRAW_FROM) return false;
     const played = moves;
-    const r = await askAI(played, 2);
+    const r = await askAI(played, HINT_LEVEL);
     if (movesRef.current !== played || ended.current) return false;
     const forAI = setup.color === 'w' ? -1 : 1;
     if ((r.mate && r.mate * forAI > 0) || r.score * forAI > 40) return false;

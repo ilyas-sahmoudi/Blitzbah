@@ -33,3 +33,12 @@
   font-weight: 800; letter-spacing: 5px; text-transform: uppercase; color: var(--gold-2);
   background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); outline: none; }
 .join-row input:focus { border-color: var(--gold); }
+
+/* 7 niveaux de l'IA : grille, du plus facile au plus fort */
+.chips.levels { display: grid; grid-template-columns: repeat(4, 1fr); }
+.chips.levels .chip { flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; }
+.chips.levels .chip small { font-size: 12px; }
+.lv-bars { display: flex; gap: 3px; }
+.lv-bars i { width: 9px; height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.lv-bars i.on { background: var(--gold); }
+@media (max-width: 640px) { .chips.levels { grid-template-columns: repeat(2, 1fr); } }

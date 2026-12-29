@@ -53,11 +53,12 @@ export const TROPHIES: Trophy[] = [
 ];
 
 // ---------- Récompenses ----------
-export const AI_COINS = [10, 25, 50, 100];
+// Jetons gagnés contre l'IA, du niveau Débutant (0) à Expert (6)
+export const AI_COINS = [5, 10, 15, 25, 40, 60, 100];
 export function aiReward(level: number, win: boolean | null, helped: boolean) {
   let coins = win ? AI_COINS[level] : win === null ? Math.floor(AI_COINS[level] / 3) : 0;
   if (helped) coins = Math.floor(coins / 2);
-  return { coins, xp: win ? 20 + level * 10 : win === null ? 10 : 5 };
+  return { coins, xp: win ? 20 + level * 5 : win === null ? 10 : 5 };
 }
 export function onlineReward(rated: boolean, win: boolean | null) {
   if (rated) return win ? { coins: 30, xp: 40 } : win === null ? { coins: 10, xp: 15 } : { coins: 0, xp: 10 };
@@ -202,7 +203,7 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
         w = { ...w, progress: { ...w.progress!, daily: { ...w.progress!.daily, aiRewards: (w.progress!.daily.aiRewards ?? 0) + 1 } } };
         give(aiReward(a.level, a.win, a.helped));
       }
-      if (a.win && a.mode === 'ai') { track('wins'); track('aiWins'); if (a.level >= 2) track('hardWins'); }
+      if (a.win && a.mode === 'ai') { track('wins'); track('aiWins'); if (a.level >= 5) track('hardWins'); }
       break;
     }
     case 'online': {

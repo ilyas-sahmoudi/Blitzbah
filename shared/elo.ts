@@ -11,12 +11,17 @@ export const START_LEVELS = [
 export const DEFAULT_ELO = 1200;      // compte sans niveau choisi
 export const MIN_ELO = 100;
 
-// Elo des quatre niveaux de l'IA (Facile, Moyen, Difficile, Expert)
-export const BOT_ELO = [400, 800, 1200, 1600];
-export const botId = (level: number) => `bot:${level}`;
+// Les 7 niveaux de l'IA et leur Elo
+export const AI_LEVELS = ['Débutant', 'Novice', 'Facile', 'Moyen', 'Confirmé', 'Difficile', 'Expert'];
+export const BOT_ELO = [250, 400, 600, 800, 1000, 1250, 1600];
+export const botId = (level: number) => `ia:${level}`;
+// Anciennes parties (4 niveaux) : « bot:0 » à « bot:3 » = Facile, Moyen, Difficile, Expert
+const OLD_BOT_LEVEL = [2, 3, 5, 6];
 export function botLevel(id: string) {
-  const m = /^bot:([0-3])$/.exec(id);
-  return m ? Number(m[1]) : null;
+  const m = /^ia:([0-6])$/.exec(id);
+  if (m) return Number(m[1]);
+  const old = /^bot:([0-3])$/.exec(id);
+  return old ? OLD_BOT_LEVEL[Number(old[1])] : null;
 }
 
 // K : de combien une partie fait bouger l'Elo.

@@ -18,7 +18,8 @@ struct EngineSettings {
     int mistakeMaxLoss = 0;    // une erreur volontaire coûte au plus ceci (centipions)
     bool useOpeningBook = true;
 
-    // 0 Facile (profondeur 1), 1 Moyen (3), 2 Difficile (5), 3 Très difficile (max).
+    // 0 Débutant, 1 Novice, 2 Facile (profondeur 1), 3 Moyen (2), 4 Confirmé (3), 5 Difficile (4), 6 Expert (max).
+    static constexpr int LEVEL_COUNT = 7;
     static EngineSettings forLevel(int level);
 };
 
@@ -30,7 +31,7 @@ struct SearchResult {
     bool mateFound = false;
     int mateIn = 0;        // si mat trouvé : nombre de coups (+ les blancs matent, - les noirs)
     bool fromBook = false;
-    bool mistake = false;  // coup choisi exprès moins bon (niveaux Facile et Moyen)
+    bool mistake = false;  // coup choisi exprès moins bon (niveaux Débutant à Confirmé)
     long long nodes = 0;
 };
 

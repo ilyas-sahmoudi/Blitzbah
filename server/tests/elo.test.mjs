@@ -1,7 +1,7 @@
 // Étape 5 : Elo selon le niveau, parties contre l'IA, classement et historique.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { BOT_ELO, kFactor, newElo } from '../../shared/elo.ts';
+import { AI_LEVELS, BOT_ELO, botId, botLevel, kFactor, newElo } from '../../shared/elo.ts';
 import { BASE, client, newPlayer, startApi, stopApi } from './helpers.mjs';
 
 before(startApi, { timeout: 120_000 });
@@ -9,7 +9,7 @@ after(stopApi);
 
 const SCHOLAR = ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7'];           // les Blancs matent
 const FOOL = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];                                      // les Noirs matent
-const game = (p, extra) => p.c.post('/act', { type: 'game', mode: 'ai', level: 1, color: 'w', helped: false, moves: SCHOLAR, win: true, ...extra });
+const game = (p, extra) => p.c.post('/act', { type: 'game', mode: 'ai', level: 3, color: 'w', helped: false, moves: SCHOLAR, win: true, ...extra });
 
 test('calcul : K = 40, puis 20 après 30 parties, puis 10 au-dessus de 2400', () => {
   assert.deepEqual([kFactor(1200, 0), kFactor(1200, 29), kFactor(1200, 30), kFactor(2400, 50), kFactor(2401, 50)], [40, 40, 20, 20, 10]);
@@ -17,7 +17,13 @@ test('calcul : K = 40, puis 20 après 30 parties, puis 10 au-dessus de 2400', ()
   assert.equal(newElo(1200, 30, 1200, 0), 1190);
   assert.equal(newElo(1200, 0, 1200, 0.5), 1200);
   assert.equal(newElo(100, 0, 100, 0), 100, 'jamais sous 100');
-  assert.deepEqual(BOT_ELO, [400, 800, 1200, 1600]);
+  assert.deepEqual(BOT_ELO, [250, 400, 600, 800, 1000, 1250, 1600]);
+  assert.equal(AI_LEVELS.length, BOT_ELO.length);
+});
+
+test('IA : 7 niveaux, et les anciennes parties (4 niveaux) gardent leur nom', () => {
+  assert.deepEqual([botId(0), botId(6), botLevel('ia:4'), botLevel('ia:7'), botLevel('u1')], ['ia:0', 'ia:6', 4, null, null]);
+  assert.deepEqual(['bot:0', 'bot:1', 'bot:2', 'bot:3'].map((id) => AI_LEVELS[botLevel(id)]), ['Facile', 'Moyen', 'Difficile', 'Expert']);
 });
 
 test('le niveau choisi à l\u2019inscription donne l\u2019Elo de départ', async () => {
@@ -59,15 +65,15 @@ test('contre l\u2019IA : victoire, défaite, puis historique avec l\u2019Elo apr
   assert.deepEqual([user.elo, user.ratedGames, user.games, user.wins, user.losses], [now, 2, 2, 1, 1]);
   const games = (await p.c.get('/games')).data;
   assert.deepEqual(games.map((g) => [g.result, g.reason, g.black_id, g.elo_after]),
-    [['0-1', 'échec et mat', 'bot:1', now], ['1-0', 'échec et mat', 'bot:1', 820]]);
+    [['0-1', 'échec et mat', 'ia:3', now], ['1-0', 'échec et mat', 'ia:3', 820]]);
 });
 
 test('avec les Noirs, le delta est du bon côté', async () => {
   const p = await newPlayer({ level: 1200 });
-  const r = await game(p, { color: 'b', level: 3, moves: FOOL, win: true });
+  const r = await game(p, { color: 'b', level: 6, moves: FOOL, win: true });
   assert.equal(r.data.elo.delta, newElo(1200, 0, 1600, 1) - 1200);
   const [g] = (await p.c.get('/games')).data;
-  assert.deepEqual([g.white_id, g.white_delta, g.black_delta], ['bot:3', 0, r.data.elo.delta]);
+  assert.deepEqual([g.white_id, g.white_delta, g.black_delta], ['ia:6', 0, r.data.elo.delta]);
 });
 
 test('abandon ou temps perdu : défaite classée', async () => {
@@ -92,8 +98,8 @@ test('classement : trié par Elo, seulement après une partie classée', async (
   const weak = await newPlayer({ level: 400 });
   const none = await newPlayer({ level: 1600 });
   await game(none, { helped: true });
-  await game(strong, { level: 3 });
-  await game(weak, { level: 0 });
+  await game(strong, { level: 6 });
+  await game(weak, { level: 1 });
   const { top, me } = (await weak.c.get('/leaderboard')).data;
   const ids = top.map((r) => r.id);
   assert.ok(ids.indexOf(strong.user.id) >= 0 && ids.indexOf(strong.user.id) < ids.indexOf(weak.user.id));
