@@ -6,7 +6,7 @@
     linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 40%),
     linear-gradient(160deg, var(--fr-a, #4a1c95), var(--fr-b, #170a36));
   border: 3px solid var(--rim, var(--gold));
-  box-shadow: 0 0 0 2px #3a1a00, 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 50px rgba(139, 61, 255, 0.35),
+  box-shadow: 0 0 0 2px var(--board-edge, #3a1a00), 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 50px var(--board-glow, rgba(139, 61, 255, 0.35)),
               inset 0 0 0 2px rgba(255, 224, 138, 0.35);
 }
 .board {

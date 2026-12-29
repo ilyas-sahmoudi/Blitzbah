@@ -17,7 +17,7 @@
 
 .side-tabs { display: flex; gap: 6px; }
 .side-tabs button { flex: 1; padding: 6px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, 0.05); }
-.side-tabs button.on { color: var(--text); background: rgba(139, 61, 255, 0.3); }
+.side-tabs button.on { color: var(--text); background: var(--tab-on, rgba(139, 61, 255, 0.3)); }
 .notes { flex: 1; min-height: 120px; resize: none; padding: 10px 12px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--text);
   background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); outline: none; }
 .notes:focus { border-color: var(--gold); }

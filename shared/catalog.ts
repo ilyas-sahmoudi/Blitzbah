@@ -32,7 +32,9 @@ export interface Item {
 
 export const ITEMS: Item[] = [
   // Plateaux
-  { id: 'board-classique', cat: 'board', name: 'Classique SHMD', desc: 'Le plateau violet de départ.', price: 0, currency: 'coins', rarity: 'commun',
+  { id: 'board-sigma', cat: 'board', name: 'Noir Sigma', desc: 'Le plateau noir et argent de départ.', price: 0, currency: 'coins', rarity: 'commun',
+    board: { light: '#e3e3e6', dark: '#7b7b84', frame: ['#1c1c21', '#050506'], rim: '#c9c9d0' } },
+  { id: 'board-classique', cat: 'board', name: 'Classique SHMD', desc: 'Le plateau violet des débuts.', price: 0, currency: 'coins', rarity: 'commun',
     board: { light: '#efe4ff', dark: '#8d6bc4', frame: ['#4a1c95', '#170a36'], rim: '#f5c542' } },
   { id: 'board-bois', cat: 'board', name: 'Bois de noyer', desc: 'Le plateau de club, chaud et lisible.', price: 300, currency: 'coins', rarity: 'commun', tag: 'Populaire',
     board: { light: '#f0d9b5', dark: '#b58863', frame: ['#6b3f1d', '#2e1608'], rim: '#d9a85b' } },
@@ -128,7 +130,7 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
 ];
 
 export const DEFAULT_EQUIPPED: Record<Look, string> = {
-  board: 'board-classique', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
+  board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
   frame: 'frame-aucun', effect: 'effect-aucun', victory: 'victory-aucun',
 };
 

@@ -13,7 +13,7 @@ export interface Profile extends Wallet {
 const KEY = 'shmd.profile';
 const initial: Profile = { name: 'Joueur', avatar: '♞', coins: 100, gems: 5, xp: 0, notifications: 1,
   owned: [],
-  equipped: { board: 'board-classique', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
+  equipped: { board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
     frame: 'frame-aucun', effect: 'effect-aucun', victory: 'victory-aucun' } };
 function load(): Profile {
   try {

@@ -2,22 +2,23 @@ import { useSyncExternalStore } from 'react';
 
 // Thème de l'interface, gardé sur cet appareil.
 export const THEMES = [
-  { id: 'violet', name: 'Violet', colors: ['#8b3dff', '#f5c542'] },
-  { id: 'mauve', name: 'Mauve', colors: ['#b45fd8', '#f5c542'] },
-  { id: 'noir', name: 'Noir', colors: ['#17171d', '#f5c542'] },
-  { id: 'or', name: 'Or', colors: ['#b97f17', '#ffd56a'] },
-  { id: 'argent', name: 'Argent', colors: ['#7f8ca5', '#e4e9f2'] },
-  { id: 'rose', name: 'Rose', colors: ['#ff4fa3', '#ffd6ea'] },
+  { id: 'noir', name: 'Noir mat', colors: ['#0a0a0a', '#3a3a3a'] },
+  { id: 'or', name: 'Or', colors: ['#f3c74f', '#9c7215'] },
+  { id: 'argent', name: 'Argent', colors: ['#dfe3ea', '#6f7682'] },
+  { id: 'rose', name: 'Rose', colors: ['#e8649a', '#ffc8dd'] },
+  { id: 'bleu', name: 'Bleu roi', colors: ['#4169e1', '#c9d7ff'] },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]['id'];
 
 const KEY = 'shmd.theme';
-let current: ThemeId = (() => { try { return (localStorage.getItem(KEY) as ThemeId) || 'violet'; } catch { return 'violet'; } })();
+const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
+// Un ancien thème (violet, mauve) ou une valeur inconnue revient au noir mat.
+let current: ThemeId = (() => { try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : 'noir'; } catch { return 'noir'; } })();
 const listeners = new Set<() => void>();
 const applyTheme = () => {
   document.documentElement.dataset.theme = current;
   const meta = document.querySelector('meta[name="theme-color"]');
-  meta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg-1').trim() || '#140a2a');
+  meta?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg-1').trim() || '#0a0a0c');
 };
 applyTheme();
 

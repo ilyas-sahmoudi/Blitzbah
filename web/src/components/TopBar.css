@@ -1,6 +1,6 @@
 .topbar {
   position: sticky; top: 0; z-index: 20; padding: 10px 22px 12px;
-  background: linear-gradient(180deg, rgba(12, 6, 24, 0.96), rgba(12, 6, 24, 0.75));
+  background: linear-gradient(180deg, var(--topbar-a, rgba(12, 6, 24, 0.96)), var(--topbar-b, rgba(12, 6, 24, 0.75)));
   backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
 }
 .topbar-row { display: flex; align-items: center; gap: 18px; }

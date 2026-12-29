@@ -1,5 +1,5 @@
 .book { position: relative; width: min(980px, 100%); height: min(86vh, 760px); display: grid; grid-template-columns: 260px 1fr;
-  overflow: hidden; padding: 0; background: linear-gradient(160deg, #2b1462, #150833); }
+  overflow: hidden; padding: 0; background: linear-gradient(160deg, var(--card-a, #2b1462), var(--card-b, #150833)); }
 .book-toc { display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; overflow-y: auto;
   background: rgba(0, 0, 0, 0.25); border-right: 1px solid var(--line); }
 .book-toc h2 { font-size: 17px; color: var(--gold-2); margin-bottom: 10px; }
@@ -16,7 +16,7 @@
 .top100 td { padding: 5px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .top100 tr:nth-child(-n+3) td { color: var(--gold-2); font-weight: 700; }
 .book-cover { width: 92px; height: 120px; border-radius: 6px 12px 12px 6px; display: grid; place-items: center; font-size: 40px;
-  background: linear-gradient(135deg, #5b2a9b, #2a0f63); border: 3px solid var(--gold); box-shadow: -6px 6px 0 #a8781a, 0 12px 26px rgba(0, 0, 0, 0.5); }
+  background: linear-gradient(135deg, var(--book-a, #5b2a9b), var(--book-b, #2a0f63)); border: 3px solid var(--gold); box-shadow: -6px 6px 0 var(--gold-dark, #a8781a), 0 12px 26px rgba(0, 0, 0, 0.5); }
 @media (max-width: 760px) {
   .book { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .book-toc { flex-direction: row; overflow-x: auto; padding: 12px; border-right: none; border-bottom: 1px solid var(--line); }

@@ -11,6 +11,7 @@ Play it here: **https://shmd-chess.pages.dev**
 - Solve chess puzzles and complete daily missions to earn coins
 - Unlock boards, piece styles and avatars in the shop
 - Switch between a 2D board and a 3D board
+- Pick your theme: matte black, gold, silver, pink or royal blue
 - Listen to calm classical music while you play
 
 ## How it is built
@@ -36,6 +37,8 @@ Google sign-in needs an OAuth client ID: put it in `web/.env.local`
 (`VITE_GOOGLE_CLIENT_ID=...`) and in `server/wrangler.toml` (`GOOGLE_CLIENT_ID`).
 
 ## Deploy
+
+On Windows, double-click `Publier SHMD Chess.cmd`: it does both steps below.
 
 Always deploy the API first, then the website:
 
