@@ -133,3 +133,63 @@ export function useGameSounds(san: string[] | undefined, outcome: Outcome) {
 }
 
 export function SoundLabel(enabled: boolean) { return enabled ? '🔊 Sons' : '🔇 Sons'; }
+
+// Son de l'intro, fabriqué ici (pas de fichier) : un souffle pendant que l'écusson se dessine,
+// un « choc » grave quand le cavalier se pose (1 s), puis un accord brillant avec le reflet (1,25 s).
+// `from` saute le début (après un clic, on n'entend que l'accord).
+export async function introSoundReady(): Promise<boolean> {
+  if (!on) return false;
+  const c = audio();
+  if (!c) return false;
+  if (c.state !== 'running') await Promise.race([c.resume().catch(() => {}), new Promise((r) => setTimeout(r, 200))]);
+  return c.state === 'running';
+}
+
+export function introSound(from = 0) {
+  if (!on) return;
+  const c = audio();
+  if (!c) return;
+  const t0 = c.currentTime + 0.03 - from;
+  const out = c.createGain();
+  out.gain.value = 0.55;
+  out.connect(c.destination);
+  // écho léger pour faire briller l'accord
+  const echo = c.createDelay(); echo.delayTime.value = 0.17;
+  const fb = c.createGain(); fb.gain.value = 0.28;
+  const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3200;
+  echo.connect(tone).connect(fb).connect(echo); tone.connect(out);
+  const now = c.currentTime;
+
+  if (t0 + 0.9 > now) {   // souffle
+    const len = 1.1, noise = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = noise;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(250, Math.max(now, t0)); bp.frequency.exponentialRampToValueAtTime(2600, t0 + 1);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, Math.max(now, t0)); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.05);
+    src.connect(bp).connect(g).connect(out);
+    src.start(Math.max(now, t0)); src.stop(t0 + 1.1);
+  }
+  if (t0 + 1.0 > now - 0.05) {   // choc du cavalier
+    const at = Math.max(now, t0 + 1.0);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.32);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.7, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+    o.connect(g).connect(out); o.start(at); o.stop(at + 0.45);
+  }
+  // accord (ré majeur, en arpège rapide)
+  const start = Math.max(now, t0 + 1.25);
+  [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => {
+    const at = start + i * 0.055;
+    for (const type of ['triangle', 'sine'] as const) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.value = type === 'sine' ? f * 2 : f;
+      const peak = (type === 'sine' ? 0.035 : 0.11) * (i === 4 ? 0.7 : 1);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.7);
+      o.connect(g); g.connect(out); g.connect(echo);
+      o.start(at); o.stop(at + 1.75);
+    }
+  });
+  setTimeout(() => { try { out.disconnect(); echo.disconnect(); fb.disconnect(); tone.disconnect(); } catch { /* déjà fini */ } }, (start - now + 3) * 1000);
+}

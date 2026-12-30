@@ -9,6 +9,7 @@ import './styles/theme.css';
 import { App } from './App';
 import { TermsGate } from './pages/Legal';
 import { initI18n } from './i18n';
+import { Intro } from './components/Intro';
 
 // la langue choisie est chargée avant le premier affichage (pas de texte français qui clignote)
 initI18n().finally(() => {
@@ -17,6 +18,7 @@ initI18n().finally(() => {
       <TermsGate>
         <App />
       </TermsGate>
+      <Intro />
     </StrictMode>,
   );
 });
