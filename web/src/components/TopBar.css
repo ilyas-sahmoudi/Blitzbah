@@ -56,7 +56,7 @@
 
 @media (max-width: 760px) {
   .topbar { padding: 8px 10px 10px; }
-  .brand span, .player-text, .currency .plus { display: none; }
+  .player-text, .currency .plus { display: none; }
   .topbar-row { gap: 8px; }
   .currencies { gap: 6px; }
   .currency { font-size: 14px; padding: 4px 10px; }

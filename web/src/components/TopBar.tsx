@@ -43,9 +43,8 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   return (
     <header className="topbar">
       <div className="topbar-row">
-        <button className="brand" onClick={() => onTab('home')}>
+        <button className="brand" onClick={() => onTab('home')} title="SHMD Chess" aria-label="SHMD Chess">
           <LogoBadge className="brand-logo" />
-          <span>SHMD <b className="gold-text">Chess</b></span>
         </button>
         <div className="currencies">
           <div className="currency" title="Jetons : gagnés en jouant">
