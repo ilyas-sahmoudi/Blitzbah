@@ -770,7 +770,7 @@
 "J'ai compris": "فهمت",
 "Écris à {name}…": "كتب ل{name}…",
 "Pas encore d'amis. Ajoute-les dans Classement › Amis, puis discute avec eux ici.": "مازال ما عندك صحاب. زيدهم ف الترتيب › الصحاب، ومن بعد هضر معاهم هنا.",
-"Toi :": "نتا: ",
+"Toi : {text}": "نتا: {text}",
 "Dis bonjour 👋": "قول السلام 👋",
 "Joueurs bloqués (": "اللاعبين المبلوكين (",
 "Débloquer": "حيد البلوك",

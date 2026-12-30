@@ -770,7 +770,7 @@
 "J'ai compris": "Got it",
 "Écris à {name}…": "Write to {name}…",
 "Pas encore d'amis. Ajoute-les dans Classement › Amis, puis discute avec eux ici.": "No friends yet. Add them in Rankings › Friends, then chat with them here.",
-"Toi :": "You: ",
+"Toi : {text}": "You: {text}",
 "Dis bonjour 👋": "Say hello 👋",
 "Joueurs bloqués (": "Blocked players (",
 "Débloquer": "Unblock",

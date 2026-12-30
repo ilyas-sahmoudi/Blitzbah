@@ -143,7 +143,7 @@ function FriendsSide() {
               <span className="av-wrap">{face(f, 40)}<i className={`dot-online ${lobby.online.includes(f.id) ? 'on' : ''}`} /></span>
               <span className="thread-text">
                 <b translate="no">{f.name}</b>
-                <small translate={d ? 'no' : undefined} dir="auto">{d ? `${d.last.mine ? t('Toi : ') : ''}${d.last.text}` : t('Dis bonjour 👋')}</small>
+                <small translate={d ? 'no' : undefined} dir="auto">{d ? (d.last.mine ? t('Toi : {text}', { text: d.last.text }) : d.last.text) : t('Dis bonjour 👋')}</small>
               </span>
               <span className="thread-meta">
                 {d && <small>{when(d.last.at)}</small>}
