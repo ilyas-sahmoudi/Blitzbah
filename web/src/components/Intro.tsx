@@ -7,7 +7,7 @@ import './Intro.css';
 // puis tout s'efface sur l'accueil (déjà chargé derrière). Une fois par visite du navigateur.
 // Un clic ou une touche passe l'intro (et fait entendre le son si le navigateur l'avait bloqué).
 const KEY = 'shmd.intro';
-const LENGTH = 2900;       // ms avant le fondu de sortie
+const LENGTH = 4350;       // ms avant le fondu de sortie (5 s en tout avec le fondu)
 const FADE = 650;
 
 function seenThisVisit() {
@@ -17,15 +17,17 @@ function seenThisVisit() {
 export function Intro() {
   const [phase, setPhase] = useState<'play' | 'out' | 'done'>(() => (seenThisVisit() ? 'done' : 'play'));
   const played = useRef(false);
+  const fadeSound = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (phase !== 'play') return;
     try { sessionStorage.setItem(KEY, '1'); } catch { /* navigation privée */ }
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    introSoundReady().then((ok) => { if (ok && !played.current) { played.current = true; introSound(0); } });
+    introSoundReady().then((ok) => { if (ok && !played.current) { played.current = true; fadeSound.current = introSound(0); } });
     const end = setTimeout(() => setPhase('out'), reduced ? 900 : LENGTH);
     const skip = () => {
-      if (!played.current) { played.current = true; introSound(0.9); }   // son débloqué par ce geste
+      if (!played.current) { played.current = true; introSound(1.4); }   // son débloqué par ce geste : juste l'accord
+      else fadeSound.current();                                          // le son déjà lancé s'éteint
       setPhase('out');
     };
     window.addEventListener('pointerdown', skip, { once: true });
@@ -72,7 +74,10 @@ export function Intro() {
               <circle cx="9" cy="25.5" r="0.6" fill="var(--crest-line, #1a1208)" />
             </g>
           </g>
-          <g clipPath="url(#intro-clip)"><rect className="intro-shine" x="-60" y="0" width="40" height="110" fill="url(#intro-shine)" transform="skewX(-18)" /></g>
+          <g clipPath="url(#intro-clip)">
+            <rect className="intro-shine" x="-60" y="0" width="40" height="110" fill="url(#intro-shine)" transform="skewX(-18)" />
+            <rect className="intro-shine intro-shine-2" x="-60" y="0" width="40" height="110" fill="url(#intro-shine)" transform="skewX(-18)" />
+          </g>
         </svg>
         <div className="intro-name">
           <span className="intro-shmd">{'SHMD'.split('').map((c, i) => <b key={i} style={{ '--i': i } as React.CSSProperties}>{c}</b>)}</span>
