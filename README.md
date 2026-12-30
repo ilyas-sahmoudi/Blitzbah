@@ -75,14 +75,14 @@ ctest --test-dir desktop/build
 - 3D pieces (Staunton style), sounds and the song "Sigma": made for this project.
 - Classical music: played from Mutopia Project scores, see `web/public/music/LISEZMOI.txt`.
 
+### Second address on Vercel
+
+The same website is also on Vercel (**https://shmd-chess.vercel.app**), deployed from `web/` (see `web/vercel.json`): `/api` is forwarded to the
+Worker, so the session cookie still works. Vercel cannot forward WebSockets, so this copy is built with
+`VITE_WS_ORIGIN=wss://shmd-chess-api.ilyas-sahmoudi.workers.dev`: the lobby and the games then connect to
+the Worker directly with a one-time ticket (`POST /api/ws-ticket`, valid 60 seconds).
+
 ## Author
 
 **Ilyas Sahmoudi**, software engineering student at ESISA (Fès)
 · [Portfolio](https://ilyassahmoudi-portfolio.vercel.app) · [LinkedIn](https://www.linkedin.com/in/ilyas-sahmoudi/) · [GitHub](https://github.com/ilyas-sahmoudi)
-
-### Second address on Vercel
-
-The same website is also deployed on Vercel from `web/` (see `web/vercel.json`): `/api` is forwarded to the
-Worker, so the session cookie still works. Vercel cannot forward WebSockets, so this copy is built with
-`VITE_WS_ORIGIN=wss://shmd-chess-api.ilyas-sahmoudi.workers.dev`: the lobby and the games then connect to
-the Worker directly with a one-time ticket (`POST /api/ws-ticket`, valid 60 seconds).
