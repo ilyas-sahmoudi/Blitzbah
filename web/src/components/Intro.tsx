@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { introSound, introSoundReady } from '../game/sound';
-import { t } from '../i18n';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { INTRO_TIMES, introSound, introSoundReady } from '../game/sound';
 import './Intro.css';
 
-// Intro à l'ouverture du site : l'écusson se dessine, le cavalier se pose, le nom apparaît,
+// Intro à l'ouverture du site (textes en anglais, quelle que soit la langue choisie) : l'écusson se dessine, le cavalier se pose, le nom apparaît,
 // puis tout s'efface sur l'accueil (déjà chargé derrière). Une fois par visite du navigateur.
 // Un clic ou une touche passe l'intro (et fait entendre le son si le navigateur l'avait bloqué).
 const KEY = 'shmd.intro';
@@ -12,6 +11,14 @@ const FADE = 650;
 
 function seenThisVisit() {
   try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; }
+}
+
+// Tant que l'intro se joue, les fenêtres d'accueil (cadeau du jour, bonus) attendent.
+let playing = !seenThisVisit();
+const listeners = new Set<() => void>();
+function setPlaying(v: boolean) { if (playing !== v) { playing = v; listeners.forEach((l) => l()); } }
+export function useIntroPlaying() {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => playing);
 }
 
 export function Intro() {
@@ -26,7 +33,7 @@ export function Intro() {
     introSoundReady().then((ok) => { if (ok && !played.current) { played.current = true; fadeSound.current = introSound(0); } });
     const end = setTimeout(() => setPhase('out'), reduced ? 900 : LENGTH);
     const skip = () => {
-      if (!played.current) { played.current = true; introSound(1.4); }   // son débloqué par ce geste : juste l'accord
+      if (!played.current) { played.current = true; introSound(INTRO_TIMES.chord - 0.1); }   // son débloqué par ce geste : juste l'accord
       else fadeSound.current();                                          // le son déjà lancé s'éteint
       setPhase('out');
     };
@@ -34,6 +41,8 @@ export function Intro() {
     window.addEventListener('keydown', skip, { once: true });
     return () => { clearTimeout(end); window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip); };
   }, [phase]);
+
+  useEffect(() => { if (phase === 'done') setPlaying(false); }, [phase]);
 
   useEffect(() => {
     if (phase !== 'out') return;
@@ -83,9 +92,9 @@ export function Intro() {
           <span className="intro-shmd">{'SHMD'.split('').map((c, i) => <b key={i} style={{ '--i': i } as React.CSSProperties}>{c}</b>)}</span>
           <span className="intro-chess">CHESS</span>
         </div>
-        <p className="intro-tag">{t('Joue, apprends, progresse.')}</p>
+        <p className="intro-tag">Play, learn, improve.</p>
       </div>
-      <p className="intro-skip">{t('Touche l’écran pour passer')}</p>
+      <p className="intro-skip">Tap anywhere to skip</p>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './components/Avatar';
 import { DailyGift } from './components/DailyGift';
 import { useWelcomeBonus, WelcomeBonus } from './components/WelcomeBonus';
+import { useIntroPlaying } from './components/Intro';
 import { Toasts } from './components/Toast';
 import { TopBar, type Tab } from './components/TopBar';
 import { setMusicScene } from './game/musicEngine';
@@ -93,6 +94,7 @@ export function App() {
 
   const [accountReady, setAccountReady] = useState(false);
   const [welcome, closeWelcome] = useWelcomeBonus();
+  const introPlaying = useIntroPlaying();
   useEffect(() => { refreshAccount().finally(() => setAccountReady(true)); }, []);
   useEffect(() => setMusicScene(inGame && game ? 'game' : 'menu'), [inGame, !!game]);   // eslint-disable-line react-hooks/exhaustive-deps
   // le salon en ligne suit la connexion au compte
@@ -137,8 +139,8 @@ export function App() {
                    onQuick={(base, inc) => { setChoosing(false); joinQueue(base, inc); }} />
       )}
       <Searching onBot={startAI} />
-      <WelcomeBonus bonus={welcome} onClose={closeWelcome} />
-      {accountReady && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
+      <WelcomeBonus bonus={introPlaying ? null : welcome} onClose={closeWelcome} />
+      {accountReady && !introPlaying && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {inv && (
         <div className="overlay">
           <div className="dialog panel invite-card">

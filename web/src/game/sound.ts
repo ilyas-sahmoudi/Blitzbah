@@ -134,10 +134,11 @@ export function useGameSounds(san: string[] | undefined, outcome: Outcome) {
 
 export function SoundLabel(enabled: boolean) { return enabled ? '🔊 Sons' : '🔇 Sons'; }
 
-// Son de l'intro, fabriqué ici (pas de fichier) : un souffle pendant que l'écusson se dessine,
-// un « choc » grave quand le cavalier se pose (1,5 s), un accord brillant avec le reflet (1,9 s),
-// puis un petit scintillement avec le second reflet (3,5 s).
-// `from` saute le début (après un clic, on n'entend que l'accord).
+// Son de l'intro, fabriqué ici (pas de fichier), calé sur l'animation (components/Intro.css) :
+// un souffle qui monte pendant que l'écusson apparaît, un « choc » grave quand le cavalier se pose,
+// un accord brillant avec le reflet, puis un petit scintillement avec le second reflet.
+export const INTRO_TIMES = { land: 2.3, chord: 2.5, spark: 3.75 };
+
 export async function introSoundReady(): Promise<boolean> {
   if (!on) return false;
   const c = audio();
@@ -146,42 +147,51 @@ export async function introSoundReady(): Promise<boolean> {
   return c.state === 'running';
 }
 
+// `from` saute le début (après un clic, on n'entend que l'accord). Renvoie de quoi éteindre le son.
 export function introSound(from = 0): () => void {
-  const none = () => {};
-  if (!on) return none;
-  const c = audio();
-  if (!c) return none;
-  const t0 = c.currentTime + 0.03 - from;
+  const c = on ? audio() : null;
+  if (!c) return () => {};
   const out = c.createGain();
   out.gain.value = 0.55;
   out.connect(c.destination);
+  const end = scheduleIntro(c, out, from);
+  setTimeout(() => { try { out.disconnect(); } catch { /* déjà fini */ } }, (end - c.currentTime + 1) * 1000);
+  return () => { out.gain.setTargetAtTime(0, c.currentTime, 0.15); };
+}
+
+// Programme les sons de l'intro sur `dest`. Utilisable aussi hors ligne (OfflineAudioContext) pour l'aperçu vidéo.
+export function scheduleIntro(c: BaseAudioContext, dest: AudioNode, from = 0): number {
+  const { land, chord, spark } = INTRO_TIMES;
+  const now = c.currentTime;
+  const t0 = now + 0.03 - from;
   // écho léger pour faire briller l'accord
   const echo = c.createDelay(); echo.delayTime.value = 0.17;
   const fb = c.createGain(); fb.gain.value = 0.28;
   const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 3200;
-  echo.connect(tone).connect(fb).connect(echo); tone.connect(out);
-  const now = c.currentTime;
+  echo.connect(tone).connect(fb).connect(echo); tone.connect(dest);
 
-  if (t0 + 1.4 > now) {   // souffle
-    const len = 1.6, noise = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = noise.getChannelData(0);
+  if (t0 + land - 0.1 > now) {   // souffle qui monte jusqu'au choc
+    const a = Math.max(now, t0), b = t0 + land + 0.05;
+    const noise = c.createBuffer(1, Math.ceil(c.sampleRate * (b - a + 0.1)), c.sampleRate), d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const src = c.createBufferSource(); src.buffer = noise;
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
-    bp.frequency.setValueAtTime(250, Math.max(now, t0)); bp.frequency.exponentialRampToValueAtTime(2600, t0 + 1.5);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1;
+    bp.frequency.setValueAtTime(220, a); bp.frequency.exponentialRampToValueAtTime(2800, t0 + land);
     const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, Math.max(now, t0)); g.gain.exponentialRampToValueAtTime(0.22, t0 + 1.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.55);
-    src.connect(bp).connect(g).connect(out);
-    src.start(Math.max(now, t0)); src.stop(t0 + 1.6);
+    g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(0.06, t0 + land * 0.45);
+    g.gain.exponentialRampToValueAtTime(0.24, t0 + land - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, b);
+    src.connect(bp).connect(g).connect(dest);
+    src.start(a); src.stop(b + 0.05);
   }
-  if (t0 + 1.5 > now - 0.05) {   // choc du cavalier
-    const at = Math.max(now, t0 + 1.5);
+  if (t0 + land > now - 0.05) {   // choc du cavalier
+    const at = Math.max(now, t0 + land);
     const o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.32);
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.7, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
-    o.connect(g).connect(out); o.start(at); o.stop(at + 0.45);
+    o.connect(g).connect(dest); o.start(at); o.stop(at + 0.45);
   }
   // accord (ré majeur, en arpège rapide)
-  const start = Math.max(now, t0 + 1.9);
+  const start = Math.max(now, t0 + chord);
   [587.33, 739.99, 880, 1174.66, 1479.98].forEach((f, i) => {
     const at = start + i * 0.055;
     for (const type of ['triangle', 'sine'] as const) {
@@ -189,19 +199,17 @@ export function introSound(from = 0): () => void {
       o.type = type; o.frequency.value = type === 'sine' ? f * 2 : f;
       const peak = (type === 'sine' ? 0.035 : 0.11) * (i === 4 ? 0.7 : 1);
       g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(peak, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.7);
-      o.connect(g); g.connect(out); g.connect(echo);
+      o.connect(g); g.connect(dest); g.connect(echo);
       o.start(at); o.stop(at + 1.75);
     }
   });
   // scintillement du second reflet (seulement si l'intro va jusqu'au bout)
-  const spark = t0 + 3.5;
-  if (from === 0 && spark > now) [1760, 2217.46, 2637.02].forEach((f, i) => {
-    const at = spark + i * 0.07, o = c.createOscillator(), g = c.createGain();
+  const sp = t0 + spark;
+  if (from === 0 && sp > now) [1760, 2217.46, 2637.02].forEach((f, i) => {
+    const at = sp + i * 0.07, o = c.createOscillator(), g = c.createGain();
     o.type = 'sine'; o.frequency.value = f;
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.045, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.9);
-    o.connect(g); g.connect(out); g.connect(echo); o.start(at); o.stop(at + 0.95);
+    o.connect(g); g.connect(dest); g.connect(echo); o.start(at); o.stop(at + 0.95);
   });
-  setTimeout(() => { try { out.disconnect(); echo.disconnect(); fb.disconnect(); tone.disconnect(); } catch { /* déjà fini */ } }, (Math.max(start, spark) - now + 3) * 1000);
-  // si l'intro est passée : le son s'éteint avec le fondu
-  return () => { out.gain.setTargetAtTime(0, c.currentTime, 0.15); };
+  return Math.max(start, sp) + 2.5;
 }
