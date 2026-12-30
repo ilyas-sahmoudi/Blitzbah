@@ -86,14 +86,17 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
     if (!(await g.offerDraw())) toast(setup.bot ? t('{name} refuse la nulle.', { name: aiName }) : t("L'IA refuse la nulle."));
   };
 
+  const aiThinking = (c: 'w' | 'b') => g.thinking && setup.mode === 'ai' && c !== setup.color;
   const card = (c: 'w' | 'b') => (
     <div className={`player-card ${running(c) ? 'active' : ''}`}>
       {setup.mode === 'ai' && c === setup.color
         ? <Avatar emoji={look.avatar} frame={look.frame} size={42} />
-        : <span className="pc-avatar">{avatarOf(c)}</span>}
+        : <span className={`pc-avatar ${aiThinking(c) ? 'thinking' : ''}`}>{avatarOf(c)}</span>}
       <div className="pc-name">
         <b>{nameOf(c)}</b>
-        <small>{g.thinking && setup.mode === 'ai' && c !== setup.color ? 'réfléchit…' : c === 'w' ? 'Blancs' : 'Noirs'}{eloOf(c) !== null && ` · ${eloOf(c)} Elo`}</small>
+        <small>{aiThinking(c)
+          ? <span className="think">réfléchit<span className="think-dots" aria-hidden><i /><i /><i /></span></span>
+          : c === 'w' ? 'Blancs' : 'Noirs'}{eloOf(c) !== null && ` · ${eloOf(c)} Elo`}</small>
       </div>
       {setup.base > 0 && (
         <span className={`clock ${running(c) ? 'on' : ''} ${g.clocks[c] < 20000 ? 'low' : ''}`}>{formatClock(g.clocks[c])}</span>

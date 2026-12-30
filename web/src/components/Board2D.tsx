@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useCosmetics } from '../store/shop';
 import { parseFen, type BoardProps } from './boardUtils';
 import '../styles/cosmetics.css';
@@ -44,6 +44,44 @@ export function Board2D({ fen, legal, lastMove, hint, check, flipped, interactiv
   const [marks, setMarks] = useState<string[]>([]);
   const [line, setLine] = useState<{ from: string; to: string } | null>(null);
   useEffect(() => { setMarks([]); setLine(null); setSelected(null); setDrag(null); }, [fen]);
+
+  // Le dernier coup glisse de sa case de départ à sa case d'arrivée (coup de l'IA, de l'adversaire,
+  // ou coup joué en touchant deux cases). Pas pour un coup lâché à la souris : la pièce y est déjà.
+  const dragMove = useRef(false);
+  const prevPieces = useRef(pieces);
+  const [slide, setSlide] = useState<{ fen: string; go: boolean; list: { to: string; dx: number; dy: number }[] } | null>(null);
+  useLayoutEffect(() => {
+    const before = prevPieces.current;
+    prevPieces.current = pieces;
+    const byDrag = dragMove.current;
+    dragMove.current = false;
+    if (!lastMove || byDrag || before === pieces) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const from = lastMove.slice(0, 2), to = lastMove.slice(2, 4);
+    const moved = pieces[to];
+    // seulement si la position vient vraiment de ce coup (pas une annulation)
+    if (!moved || pieces[from] || !before[from] || before[from][0] !== moved[0]) return;
+    const pos = (s: string) => { const f = FILES.indexOf(s[0]), r = Number(s[1]) - 1; return flipped ? [7 - f, r] : [f, 7 - r]; };
+    const shift = (a: string, b: string) => { const [x1, y1] = pos(a), [x2, y2] = pos(b); return { to: b, dx: x1 - x2, dy: y1 - y2 }; };
+    const list = [shift(from, to)];
+    // roque : la tour glisse aussi
+    if (moved[1] === 'K' && Math.abs(FILES.indexOf(from[0]) - FILES.indexOf(to[0])) === 2) {
+      const rank = to[1], kingSide = to[0] === 'g';
+      list.push(shift((kingSide ? 'h' : 'a') + rank, (kingSide ? 'f' : 'd') + rank));
+    }
+    setSlide({ fen, go: false, list });
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => setSlide((cur) => (cur && cur.fen === fen ? { ...cur, go: true } : cur))); });
+    const done = setTimeout(() => setSlide((cur) => (cur && cur.fen === fen ? null : cur)), 420);
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); clearTimeout(done); };
+  }, [fen]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const slideStyle = (name: string): React.CSSProperties | undefined => {
+    const m = slide && slide.fen === fen ? slide.list.find((x) => x.to === name) : undefined;
+    if (!m) return undefined;
+    return slide!.go
+      ? { transform: 'translate(0, 0)', transition: 'transform 0.3s cubic-bezier(0.25, 0.8, 0.3, 1)', zIndex: 3 }
+      : { transform: `translate(${m.dx * (100 / 0.92)}%, ${m.dy * (100 / 0.92)}%)`, transition: 'none', zIndex: 3 };
+  };
 
   const targets = useMemo(
     () => (selected ? legal.filter((m) => m.startsWith(selected)).map((m) => m.slice(2, 4)) : []),
@@ -106,7 +144,7 @@ export function Board2D({ fen, legal, lastMove, hint, check, flipped, interactiv
     }
     if (!drag) return;
     const s = squareAt(e.clientX, e.clientY);
-    if (s && s !== drag.from) tryMove(drag.from, s);
+    if (s && s !== drag.from) { dragMove.current = true; if (!tryMove(drag.from, s)) dragMove.current = false; }
     setDrag(null);
   };
 
@@ -127,7 +165,7 @@ export function Board2D({ fen, legal, lastMove, hint, check, flipped, interactiv
         <div key={name} className={classes.join(' ')}>
           {targets.includes(name) && <span className={piece ? 'capture' : 'target'} />}
           {piece && <img src={`/pieces/${piece}.svg`} alt="" draggable={false} className={dragging ? 'ghost' : ''}
-                         style={{ filter: pieceFilter(piece) }} />}
+                         style={{ filter: pieceFilter(piece), ...slideStyle(name) }} />}
           {lastMove && name === lastMove.slice(2, 4) && look.effect !== 'none' && (
             <span key={fen} className={`fx fx-${look.effect}`}>
               {(look.effect === 'sparks' || look.effect === 'petals') && [...Array(10)].map((_, k) => <i key={k} style={{ ['--a' as string]: `${k * 36}deg` }} />)}

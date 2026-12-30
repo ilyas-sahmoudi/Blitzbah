@@ -110,7 +110,13 @@ export function useGame(setup: Setup) {
     if (!isAITurn || finished || thinking) return;
     setThinking(true);
     const played = moves;
-    askAI(played, setup.level).then((r) => {
+    const started = performance.now();
+    askAI(played, setup.level).then(async (r) => {
+      // L'IA ne répond pas tout de suite : le joueur a le temps de voir son propre coup, puis celui de l'IA.
+      // Plus court en partie rapide, pour ne pas lui manger sa pendule.
+      const fast = setup.base > 0 && setup.base <= 180;
+      const wait = (fast ? 350 : 650 + Math.random() * 350) - (performance.now() - started);
+      if (wait > 0) await new Promise((res) => setTimeout(res, wait));
       setThinking(false);
       if (!r.move) return;
       setEvaluation({ score: r.score, mate: r.mate });
