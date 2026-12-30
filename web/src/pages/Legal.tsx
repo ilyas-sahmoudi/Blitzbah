@@ -55,6 +55,7 @@ export function Privacy() {
         <li><b>Profil (facultatif) :</b> prénom, sexe, date de naissance, pays, ville, téléphone/WhatsApp et bio, si tu choisis de les remplir dans « Mon profil ». Ils ne sont jamais affichés aux autres joueurs.</li>
         <li><b>Jeu :</b> jetons, gemmes, objets, missions, puzzles résolus, parties en ligne et contre l&apos;IA (coups, résultat, Elo), liste d&apos;amis.</li>
         <li><b>Chat :</b> les messages d&apos;une partie en ligne sont gardés le temps de la partie, pour l&apos;affichage.</li>
+        <li><b>Connexions :</b> la date de ta dernière activité et l&apos;historique de tes connexions (date et méthode : mot de passe ou Google, sans adresse IP), gardé 30 jours. Seul l&apos;éditeur du jeu peut les voir, pour suivre la fréquentation et la sécurité des comptes.</li>
         <li><b>Sans compte :</b> ta progression reste uniquement dans ton navigateur (stockage local).</li>
       </ul>
       <h3>Pourquoi</h3>

@@ -10,6 +10,7 @@ export const newCode = () =>
 
 export class Lobby implements DurableObject {
   private online = new Map<string, Set<WebSocket>>();     // joueur → ses onglets ouverts
+  private since = new Map<string, number>();              // joueur → connecté depuis (page Admin)
   private players = new Map<string, Player>();
   private queue: Waiting[] = [];
 
@@ -36,6 +37,10 @@ export class Lobby implements DurableObject {
       return Response.json(ids.filter((id) => this.online.has(id)));
     }
     // Une demande d'ami vient d'arriver : on prévient tout de suite.
+    // Page Admin : tous les joueurs connectés, et depuis quand
+    if (url.pathname.endsWith('/online-all')) {
+      return Response.json([...this.online.keys()].map((id) => ({ id, since: this.since.get(id) ?? Date.now() })));
+    }
     if (url.pathname.endsWith('/notify')) {
       const { to, msg } = await req.json<{ to: string; msg: unknown }>();
       this.sendTo(to, msg);
@@ -49,7 +54,7 @@ export class Lobby implements DurableObject {
     server.accept();
 
     const first = !this.online.has(me.id);
-    if (first) this.online.set(me.id, new Set());
+    if (first) { this.online.set(me.id, new Set()); this.since.set(me.id, Date.now()); }
     this.online.get(me.id)!.add(server);
     this.players.set(me.id, me);
 
@@ -64,6 +69,7 @@ export class Lobby implements DurableObject {
       tabs?.delete(server);
       if (tabs && tabs.size === 0) {
         this.online.delete(me.id);
+        this.since.delete(me.id);
         await this.presence(me.id, false);
       }
     };

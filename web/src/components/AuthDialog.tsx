@@ -4,6 +4,7 @@ import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
 import { LevelPicker } from './LevelPicker';
 import { PasswordDialog } from './PasswordDialog';
+import { AdminPanel } from './AdminPanel';
 import { ProfileDialog } from './ProfileDialog';
 import { toast } from './Toast';
 import './AuthDialog.css';
@@ -132,7 +133,9 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   const [details, setDetails] = useState(false);
   const [password, setPassword] = useState(false);
+  const [admin, setAdmin] = useState(false);
   if (!session) return null;
+  if (admin) return <AdminPanel onClose={onClose} />;
   if (details) return <ProfileDialog onClose={onClose} />;
   if (password) return <PasswordDialog onClose={onClose} />;
   const saveName = async () => {
@@ -160,6 +163,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
         {error && <p className="auth-error">{error}</p>}
         <p className="pm-note muted">Ta progression est sauvegardée sur ton compte.</p>
         <button className="btn btn-violet" onClick={() => setDetails(true)}>👤 Mon profil</button>
+        {session.user.admin && <button className="btn" onClick={() => setAdmin(true)}>🛡️ Admin : qui est connecté</button>}
         {session.user.password && <button className="btn" onClick={() => setPassword(true)}>🔒 Changer le mot de passe</button>}
         <button className="btn" onClick={async () => { await logout(); onClose(); toast('Déconnecté'); }}>Se déconnecter</button>
       </div>

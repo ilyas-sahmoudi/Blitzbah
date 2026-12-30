@@ -5,6 +5,7 @@ import { getProfile, replaceProfile, updateProfile } from './profile';
 // Compte du joueur : connexion par email ou Google, profil sauvegardé sur le serveur.
 export interface User {
   id: string; email: string | null; name: string; google: boolean; password: boolean;
+  admin?: boolean;        // créateur du jeu : accès à la page Admin
   elo: number; ratedGames?: number; needLevel?: boolean; games: number; wins: number; draws: number; losses: number;
   details?: Details;
 }

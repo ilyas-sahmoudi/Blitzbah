@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../store/auth';
 import { levelOf, useProfile } from '../store/profile';
+import { AdminPanel } from './AdminPanel';
 import { AuthDialog, ProfileMenu } from './AuthDialog';
 import { MusicPanel } from './MusicPlayer';
 import { ThemePicker } from './ThemePicker';
@@ -29,7 +30,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const gift = useGiftAvailable();
   const session = useSession();
   const music = useMusic();
-  const [panel, setPanel] = useState<'auth' | 'menu' | 'theme' | 'music' | null>(null);
+  const [panel, setPanel] = useState<'auth' | 'menu' | 'theme' | 'music' | 'admin' | null>(null);
   const { level, progress } = levelOf(p.xp);
   // le « + » mène aux packs de la boutique
   const openPacks = () => { onTab('shop'); setTimeout(() => document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' }), 80); };
@@ -58,6 +59,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           </button>
           <button className={`icon-btn ${music.status === 'playing' ? 'sound-on' : ''}`} title="Musique" onClick={() => setPanel('music')}>🎵</button>
           <button className="icon-btn" title="Thème" onClick={() => setPanel('theme')}>🎨</button>
+          {session?.user.admin && <button className="icon-btn" title="Admin : qui est connecté" onClick={() => setPanel('admin')}>🛡️</button>}
           <button className="player" title={session ? 'Mon compte' : 'Se connecter'} onClick={() => setPanel(session ? 'menu' : 'auth')}>
             <Avatar emoji={look.avatar} frame={look.frame} size={38} />
             <span className="player-text">
@@ -84,6 +86,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
       {panel === 'theme' && createPortal(<ThemePicker onClose={() => setPanel(null)} />, document.body)}
       {panel === 'music' && createPortal(<MusicPanel onClose={() => setPanel(null)} />, document.body)}
       {panel === 'menu' && createPortal(<ProfileMenu onClose={() => setPanel(null)} />, document.body)}
+      {panel === 'admin' && createPortal(<AdminPanel onClose={() => setPanel(null)} />, document.body)}
     </header>
   );
 }

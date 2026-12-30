@@ -140,9 +140,12 @@ async function currentUser(env: Env, req: Request) {
   if (!/^[0-9a-f]{64}$/.test(token)) throw new HttpError(401, 'Non connecté.');
   const hash = await sha256(token);
   const row = await env.DB.prepare(
-    'SELECT u.id, u.email, u.name, u.google_sub, u.pass_hash, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
-  ).bind(hash).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null; expires_at: number }>();
+    'SELECT u.id, u.email, u.name, u.google_sub, u.pass_hash, u.last_seen, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+  ).bind(hash).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null; last_seen: number | null; expires_at: number }>();
   if (!row || row.expires_at < Date.now()) throw new HttpError(401, 'Session expirée, reconnecte-toi.');
+  // dernière activité, pour la page Admin (au plus une écriture par minute et par joueur)
+  if (!row.last_seen || Date.now() - row.last_seen > 60_000)
+    await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), row.id).run();
   return { ...row, tokenHash: hash, token, fromCookie };
 }
 
@@ -165,7 +168,7 @@ async function account(env: Env, userId: string) {
       birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
   const prof = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
   return {
-    user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash,
+    user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash, admin: isAdmin(env, user!),
       elo: user!.elo, ratedGames: user!.rated_games, needLevel: user!.level === null && user!.rated_games === 0, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
       details: { firstName: user!.first_name ?? '', gender: user!.gender ?? '', birthday: user!.birthday ?? '', country: user!.country ?? '',
         city: user!.city ?? '', phone: user!.phone ?? '', contactOk: !!user!.contact_ok, bio: user!.bio ?? '' } },
@@ -185,8 +188,15 @@ async function nameTaken(env: Env, name: string) {
 
 // ---------- Routes ----------
 // Après inscription ou connexion : nouvelle session, jeton dans le cookie seulement.
-async function signedIn(env: Env, req: Request, userId: string) {
+async function signedIn(env: Env, req: Request, userId: string, method: 'password' | 'google' | 'register') {
   const token = await createSession(env, userId);
+  // historique des connexions (page Admin), gardé 30 jours
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO logins (user_id, at, method) VALUES (?, ?, ?)').bind(userId, now, method),
+    env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(now, userId),
+    env.DB.prepare('DELETE FROM logins WHERE at < ?').bind(now - LOGINS_DAYS * 86400_000),
+  ]);
   return new WithCookie(await account(env, userId), sessionCookie(req, token));
 }
 
@@ -206,7 +216,7 @@ async function register(env: Env, req: Request) {
   await env.DB.prepare('INSERT INTO users (id, email, name, pass_hash, pass_salt, created_at, terms_version, terms_at, elo, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), level ?? DEFAULT_ELO, level).run();
   await saveProfile(env, id, profile);       // la progression d'invité suit le joueur (plafonnée)
-  return signedIn(env, req, id);
+  return signedIn(env, req, id, 'register');
 }
 
 async function login(env: Env, req: Request) {
@@ -227,7 +237,7 @@ async function login(env: Env, req: Request) {
     throw new HttpError(401, 'Email ou mot de passe incorrect.');
   }
   await env.DB.prepare('DELETE FROM login_attempts WHERE email = ?').bind(email).run();
-  return signedIn(env, req, user!.id);
+  return signedIn(env, req, user!.id, 'password');
 }
 
 // Changement du mot de passe : il faut l'ancien. Les essais ratés comptent comme
@@ -288,8 +298,9 @@ async function google(env: Env, req: Request) {
       .bind(id, email, name, info.sub, Date.now(), cleanTerms(b.terms), Date.now()).run();
     await saveProfile(env, id, JSON.stringify(sanitizeGuest(b.profile as Partial<Wallet>)));
     user = { id };
+    return signedIn(env, req, id, 'register');
   }
-  return signedIn(env, req, user.id);
+  return signedIn(env, req, user.id, 'google');
 }
 
 
@@ -304,13 +315,18 @@ export async function loadWallet(env: Env, userId: string): Promise<Wallet> {
 
 // Compte du créateur (ADMIN_EMAILS) : tout débloqué, jetons et gemmes illimités.
 const UNLIMITED = 999_999;
-async function adminify(env: Env, userId: string, w: Wallet): Promise<Wallet> {
+// Le créateur : un email de ADMIN_EMAILS, et seulement sur un compte Google pur
+// (l'email y est vérifié par Google ; une inscription par mot de passe ne l'est pas).
+type AdminCheck = { email: string | null; google_sub: string | null; pass_hash: string | null };
+function isAdmin(env: Env, u: AdminCheck | null) {
   const admins = (env.ADMIN_EMAILS ?? '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
-  if (!admins.length) return w;
-  // seulement un compte Google pur : l'email y est vérifié par Google (une inscription par mot de passe ne l'est pas)
-  const u = await env.DB.prepare('SELECT email, google_sub, pass_hash FROM users WHERE id = ?').bind(userId)
-    .first<{ email: string | null; google_sub: string | null; pass_hash: string | null }>();
-  if (!u?.email || !u.google_sub || u.pass_hash || !admins.includes(u.email.toLowerCase())) return w;
+  return !!u?.email && !!u.google_sub && !u.pass_hash && admins.includes(u.email.toLowerCase());
+}
+
+async function adminify(env: Env, userId: string, w: Wallet): Promise<Wallet> {
+  if (!(env.ADMIN_EMAILS ?? '').trim()) return w;
+  const u = await env.DB.prepare('SELECT email, google_sub, pass_hash FROM users WHERE id = ?').bind(userId).first<AdminCheck>();
+  if (!isAdmin(env, u)) return w;
   return { ...w, coins: UNLIMITED, gems: UNLIMITED, owned: [...new Set([...w.owned, ...ITEMS.map((i) => i.id)])] };
 }
 
@@ -541,6 +557,41 @@ function socket(env: Env, ns: DurableObjectNamespace, name: string, req: Request
   return ns.get(ns.idFromName(name)).fetch(new Request(req.url, { headers }));
 }
 
+// ---------- Admin : qui est connecté ----------
+const LOGINS_DAYS = 30;
+async function adminConnexions(env: Env) {
+  const now = Date.now();
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
+  const inLobby: { id: string; since: number }[] = await (await lobby.fetch('https://lobby/online-all')).json();
+  const since = new Map(inLobby.map((o) => [o.id, o.since]));
+  const players = (await env.DB.prepare(
+    `SELECT u.id, u.name, u.email, u.google_sub IS NOT NULL AS google, u.created_at, u.last_seen, u.elo, u.games, p.data
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 500`,
+  ).all<{ id: string; name: string; email: string | null; google: number; created_at: number; last_seen: number | null; elo: number; games: number; data: string | null }>()).results
+    .map(({ data, ...u }) => {
+      let avatar = '';
+      try { avatar = (JSON.parse(data ?? '{}') as Wallet).equipped?.avatar ?? ''; } catch { /* profil illisible */ }
+      // en ligne : le site est ouvert (salon) ou une requête il y a moins de 2 minutes
+      const online = since.has(u.id) || (!!u.last_seen && now - u.last_seen < 120_000);
+      return { ...u, google: !!u.google, avatar, online, onlineSince: since.get(u.id) ?? null };
+    });
+  const logins = (await env.DB.prepare(
+    'SELECT l.at, l.method, u.id, u.name FROM logins l JOIN users u ON u.id = l.user_id ORDER BY l.at DESC LIMIT 100',
+  ).all<{ at: number; method: string; id: string; name: string }>()).results;
+  const day = now - 86400_000, week = now - 7 * 86400_000;
+  return {
+    now,
+    counts: {
+      total: players.length,
+      online: players.filter((p) => p.online).length,
+      today: players.filter((p) => (p.last_seen ?? 0) > day).length,
+      week: players.filter((p) => (p.last_seen ?? 0) > week).length,
+      newToday: players.filter((p) => p.created_at > day).length,
+    },
+    players, logins,
+  };
+}
+
 async function route(env: Env, req: Request, path: string) {
   const m = req.method;
   if (m === 'GET' && path === '/api/health') return { ok: true, google: !!env.GOOGLE_CLIENT_ID };
@@ -566,6 +617,10 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'GET' && path === '/api/me') return new WithCookie(await account(env, me.id), await renewSession(env, req, me));
   if (m === 'POST' && path === '/api/games/code') return { code: newCode() };
   if (m === 'GET' && path === '/api/games') return recentGames(env, me.id);
+  if (m === 'GET' && path === '/api/admin/connexions') {
+    if (!isAdmin(env, me)) throw new HttpError(403, 'Réservé au créateur du jeu.');
+    return adminConnexions(env);
+  }
   if (m === 'GET' && path === '/api/friends') return friendsList(env, me.id);
   if (m === 'POST' && path === '/api/friends') return addFriend(env, me, req);
   if (m === 'POST' && path === '/api/friends/accept') return acceptFriend(env, me, String((await body(req)).id ?? ''));
