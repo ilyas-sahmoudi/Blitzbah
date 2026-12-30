@@ -77,3 +77,19 @@
   .avatar { width: 28px; height: 28px; font-size: 17px; }
   .top-icons .btn { padding: 7px 9px; font-size: 12px; }
 }
+/* petits téléphones (compte connecté : 5 boutons + avatar) : on resserre, et le logo laisse sa place sous 390 px */
+@media (max-width: 430px) {
+  .topbar { padding: 8px 8px 10px; }
+  .topbar-row { gap: 4px; }
+  .currencies { gap: 3px; }
+  .currency { padding: 3px 7px; }
+  .top-icons { gap: 3px; }
+  .icon-btn { width: 30px; height: 30px; font-size: 15px; }
+}
+@media (max-width: 389px) {
+  .brand { display: none; }
+}
+@media (max-width: 340px) {
+  .currency { font-size: 12px; padding: 2px 5px; }
+  .icon-btn { width: 28px; height: 28px; font-size: 14px; }
+}

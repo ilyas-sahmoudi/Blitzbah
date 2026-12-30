@@ -41,6 +41,11 @@ export class Lobby implements DurableObject {
     if (url.pathname.endsWith('/online-all')) {
       return Response.json([...this.online.keys()].map((id) => ({ id, since: this.since.get(id) ?? Date.now() })));
     }
+    if (url.pathname.endsWith('/notify-many')) {
+      const { to, msg } = await req.json<{ to: string[]; msg: unknown }>();
+      for (const id of to) this.sendTo(id, msg);
+      return new Response('ok');
+    }
     if (url.pathname.endsWith('/notify')) {
       const { to, msg } = await req.json<{ to: string; msg: unknown }>();
       this.sendTo(to, msg);

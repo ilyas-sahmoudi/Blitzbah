@@ -11,9 +11,11 @@ import { BOT_ELO, botLevel } from '../../../shared/elo';
 import { call, useSession } from '../store/auth';
 import { inviteFriend, markOnline, onFriendsChange, useLobby, type Opponent } from '../store/online';
 import { itemById } from '../store/shop';
+import { clanRanking, type ClanRankRow } from '../store/clan';
+import { openChat } from '../store/chat';
 import './Ranking.css';
 
-interface Row extends Opponent { rank: number; games: number; wins: number; badge?: number }
+interface Row extends Opponent { rank: number; games: number; wins: number; badge?: number; clan?: { tag: string; color: string } | null }
 interface Board { mode?: 'ai' | 'online'; top: Row[]; me: { rank: number; elo: number; games: number } | null }
 interface Friends { friends: (Opponent & { online: boolean })[]; incoming: Opponent[]; outgoing: Opponent[] }
 interface GameRow { id: string; result: string; reason: string; rated: number; base: number; inc: number; white: string | null; black: string | null;
@@ -65,12 +67,51 @@ function Leaderboard({ data, error }: { data: Board | null; error: string }) {
             <div key={r.id} className={`lb-row ${r.id === session?.user.id ? 'me' : ''} ${r.rank <= 3 ? 'podium' : ''}`}>
               <span className="lb-rank">{medal(r.rank)}</span>
               <PlayerAvatar p={r} size={38} />
-              <span className="lb-name">{r.name}{!!r.badge && <em className={`lb-badge ${r.badge === 7 ? 'full' : ''}`} title="Défi des 7 IA">🏅 {r.badge}/7</em>}<small>{r.games} parties · {Math.round((r.wins / Math.max(1, r.games)) * 100)} % de victoires</small></span>
+              <span className="lb-name"><span translate="no">{r.name}</span>{r.clan && <em className="lb-clan" translate="no" style={{ ['--clan' as string]: r.clan.color }}>[{r.clan.tag}]</em>}{!!r.badge && <em className={`lb-badge ${r.badge === 7 ? 'full' : ''}`} title="Défi des 7 IA">🏅 {r.badge}/7</em>}<small>{r.games} parties · {Math.round((r.wins / Math.max(1, r.games)) * 100)} % de victoires</small></span>
               <span className="lb-elo">{r.elo}</span>
             </div>
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+type ClanBoardData = Awaited<ReturnType<typeof clanRanking>>;
+function ClanBoard() {
+  const session = useSession();
+  const [data, setData] = useState<ClanBoardData | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => { clanRanking().then(setData).catch((e: Error) => setError(e.message)); }, []);
+  if (error) return <p className="muted empty">{error}</p>;
+  if (!data) return <div className="spinner center" />;
+  const medal = (r: number) => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r);
+  return (
+    <>
+      <div className="panel my-rank-card">
+        <div className="my-rank">
+          <span>Ton clan</span>
+          <b>{data.me ? `#${data.me.rank}` : '—'}</b>
+          <span>{data.me ? <><span translate="no">{data.me.name} [{data.me.tag}]</span> · {data.me.points} pts</> : tr('Tu n\u2019es dans aucun clan.')}</span>
+        </div>
+        {session && <button className="btn btn-gold" onClick={() => openChat('clan')}>{data.me ? tr('💬 Chat du clan') : tr('🛡️ Rejoindre ou créer un clan')}</button>}
+      </div>
+      {data.top.length === 0 ? (
+        <p className="muted empty">Aucun clan pour l&apos;instant. Crée le premier dans 💬 Discussions › Clan !</p>
+      ) : (
+        <div className="board-list panel">
+          {data.top.map((c: ClanRankRow) => (
+            <div key={c.id} className={`lb-row ${c.id === data.me?.id ? 'me' : ''} ${c.rank <= 3 ? 'podium' : ''}`}>
+              <span className="lb-rank">{medal(c.rank)}</span>
+              <span className="lb-clan-badge" style={{ ['--clan' as string]: c.color }}>{c.emblem}</span>
+              <span className="lb-name"><span translate="no">{c.name}</span><em className="lb-clan" translate="no" style={{ ['--clan' as string]: c.color }}>[{c.tag}]</em>
+                <small>{c.members === 1 ? tr('1 membre') : tr('{n} membres', { n: c.members })}{c.open ? '' : ' · 🔒'}</small></span>
+              <span className="lb-elo">{c.points}<small>pts</small></span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted clan-rules">Points : +3 par victoire classée en ligne, +1 par nulle classée, +1 par victoire classée contre l&apos;IA Confirmé ou plus (5 par jour).</p>
     </>
   );
 }
@@ -202,7 +243,7 @@ function History({ games, error }: { games: GameRow[] | null; error: string }) {
 export function Ranking({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
   const session = useSession();
   const [tab, setTab] = useState<'top' | 'friends' | 'games'>('top');
-  const [mode, setMode] = useState<'ai' | 'online'>('ai');
+  const [mode, setMode] = useState<'ai' | 'online' | 'clans'>('ai');
   const [login, setLogin] = useState(false);
   const [data, setData] = useState<Board | null>(null);
   const [games, setGames] = useState<GameRow[] | null>(null);
@@ -212,7 +253,7 @@ export function Ranking({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
   useEffect(() => {
     let live = true;
     setData(null); setError('');
-    call<Board>(`/leaderboard?mode=${mode}`).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
+    if (mode !== 'clans') call<Board>(`/leaderboard?mode=${mode}`).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
     if (userId) call<GameRow[]>('/games').then((g) => live && setGames(g)).catch((e: Error) => live && setGamesError(e.message));
     else setGames(null);
     return () => { live = false; };
@@ -231,10 +272,11 @@ export function Ranking({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
         <div className="lb-modes">
           <button className={mode === 'ai' ? 'on' : ''} onClick={() => setMode('ai')}>🤖 Classement IA</button>
           <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 Classement en ligne</button>
+          <button className={mode === 'clans' ? 'on' : ''} onClick={() => setMode('clans')}>🛡️ Clans</button>
         </div>
       )}
-      {tab === 'top' && <MyRank data={data} games={games} mode={mode} />}
-      {tab === 'top' ? <Leaderboard data={data} error={error} /> : !session ? (
+      {tab === 'top' && mode !== 'clans' && <MyRank data={data} games={games} mode={mode} />}
+      {tab === 'top' ? (mode === 'clans' ? <ClanBoard /> : <Leaderboard data={data} error={error} />) : !session ? (
         <div className="panel login-needed">
           <p>Connecte-toi pour ajouter des amis et voir tes parties.</p>
           <button className="btn btn-gold" onClick={() => setLogin(true)}>Se connecter</button>

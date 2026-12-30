@@ -56,6 +56,7 @@ export function Privacy() {
         <li><b>Jeu :</b> jetons, gemmes, objets, missions, puzzles résolus, parties en ligne et contre l&apos;IA (coups, résultat, Elo), liste d&apos;amis.</li>
         <li><b>Chat :</b> les messages d&apos;une partie en ligne sont gardés le temps de la partie, pour l&apos;affichage.</li>
         <li><b>Coach IA :</b> quand tu poses une question au coach, ta question et les coups de la partie (avec l&apos;analyse du moteur) sont envoyés au modèle d&apos;IA de Cloudflare (Workers AI) pour écrire la réponse. Nous ne gardons que le nombre de questions par jour.</li>
+        <li><b>Chat et clans :</b> les messages que tu écris à tes amis ou dans ton clan, ton clan et tes points de clan, et les joueurs que tu bloques. Les messages sont filtrés (gros mots, liens et numéros masqués) et effacés après 90 jours. Un message signalé, et le texte d&apos;une partie signalée, peuvent être lus par l&apos;éditeur du jeu pour décider d&apos;une sanction (message masqué, chat coupé).</li>
         <li><b>Connexions :</b> la date de ta dernière activité et l&apos;historique de tes connexions (date et méthode : mot de passe ou Google, sans adresse IP), gardé 30 jours. Seul l&apos;éditeur du jeu peut les voir, pour suivre la fréquentation et la sécurité des comptes.</li>
         <li><b>Sans compte :</b> ta progression reste uniquement dans ton navigateur (stockage local).</li>
       </ul>

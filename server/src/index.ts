@@ -6,6 +6,11 @@ import puzzlesData from '../../web/public/puzzles.json';
 import { engine } from './engine';
 import { Lobby, newCode } from './lobby';
 import { GameRoom, type Player } from './room';
+import { HttpError } from './http';
+import {
+  adminReportAction, adminReports, block, blockedEither, chatMessages, chatOverview, chatRead, chatSend, clanCreate,
+  clanJoin, clanKick, clanLeave, clanMine, clanPointsForAi, clanPromote, clanRanking, clanSearch, clanUpdate, report, unblock,
+} from './social';
 export { Lobby, GameRoom };
 
 export interface Env {
@@ -26,9 +31,6 @@ const MAX_ATTEMPTS = 8;                     // essais de mot de passe par email�
 const ATTEMPT_WINDOW = 15 * 60 * 1000;      // …sur 15 minutes
 const MAX_PROFILE_BYTES = 32_000;
 
-class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
 
 // Réponse d'une route accompagnée d'un cookie (Set-Cookie)
 class WithCookie {
@@ -482,6 +484,7 @@ async function saveBotGame(env: Env, userId: string, g: BotGame) {
       .bind(crypto.randomUUID(), white ? userId : botId(g.level), white ? botId(g.level) : userId, result, g.reason, moves,
         rated ? 1 : 0, g.base, g.inc, white ? delta : 0, white ? 0 : delta, now, now),
   ]);
+  await clanPointsForAi(env, userId, g.level, g.win, rated);
   return { elo, delta, rated };
 }
 
@@ -518,10 +521,12 @@ async function leaderboard(env: Env, me: string | null, mode: 'ai' | 'online') {
   const top = await env.DB.prepare(
     `SELECT u.id, u.name, u.${c}elo AS elo, u.${c}rated_games AS rated_games, u.${c}games AS games, u.${c}wins AS wins,
             json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame,
-            COALESCE(json_array_length(json_extract(p.data, '$.beaten')), 0) AS badge
-       FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.${c}rated_games > 0 ORDER BY u.${c}elo DESC, u.${c}rated_games DESC LIMIT 50`,
-  ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null; badge: number }>();
+            COALESCE(json_array_length(json_extract(p.data, '$.beaten')), 0) AS badge, c.tag AS clan_tag, c.color AS clan_color
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+       LEFT JOIN clan_members cm ON cm.user_id = u.id LEFT JOIN clans c ON c.id = cm.clan_id WHERE u.${c}rated_games > 0 ORDER BY u.${c}elo DESC, u.${c}rated_games DESC LIMIT 50`,
+  ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null; badge: number; clan_tag: string | null; clan_color: string | null }>();
   const rows = top.results.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, elo: r.elo, games: r.games, wins: r.wins, badge: Math.min(7, r.badge || 0),
+    clan: r.clan_tag ? { tag: r.clan_tag, color: r.clan_color } : null,
     avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
   let mine = null;
   if (me) {
@@ -566,6 +571,7 @@ async function addFriend(env: Env, me: { id: string; name: string }, req: Reques
   const other = await env.DB.prepare('SELECT id FROM users WHERE name = ? COLLATE NOCASE').bind(name).first<{ id: string }>();
   if (!other) throw new HttpError(404, 'Aucun joueur avec ce pseudo.');
   if (other.id === me.id) throw new HttpError(400, 'C\u2019est ton propre pseudo !');
+  if (await blockedEither(env, me.id, other.id)) throw new HttpError(403, 'Impossible d\u2019ajouter ce joueur.');
   const existing = await env.DB.prepare('SELECT user_id, status FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)')
     .bind(me.id, other.id, other.id, me.id).all<{ user_id: string; status: string }>();
   if (existing.results.some((r) => r.status === 'accepted')) throw new HttpError(409, 'Vous êtes déjà amis.');
@@ -711,6 +717,12 @@ async function route(env: Env, req: Request, path: string) {
     return leaderboard(env, meId, new URL(req.url).searchParams.get('mode') === 'ai' ? 'ai' : 'online');
   }
 
+  if (m === 'GET' && path === '/api/clans/ranking') {
+    let meId: string | null = null;
+    try { meId = (await currentUser(env, req)).id; } catch { /* visiteur */ }
+    return clanRanking(env, meId);
+  }
+
   // Déconnexion : marche même si la session a déjà expiré, et efface toujours le cookie.
   if (m === 'POST' && path === '/api/logout') {
     const { token } = readToken(req);
@@ -732,6 +744,34 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'POST' && path === '/api/friends/accept') return acceptFriend(env, me, String((await body(req)).id ?? ''));
   if (m === 'DELETE' && path.startsWith('/api/friends/')) return removeFriend(env, me.id, path.slice('/api/friends/'.length));
   if (m === 'POST' && path === '/api/act') return act(env, me.id, await body(req));
+  // chat, blocages, signalements
+  if (m === 'GET' && path === '/api/chat') return chatOverview(env, me.id);
+  if (m === 'GET' && path === '/api/chat/messages') {
+    const q = new URL(req.url).searchParams;
+    return chatMessages(env, me.id, q.get('with'), Math.max(0, Number(q.get('before')) || 0));
+  }
+  if (m === 'POST' && path === '/api/chat/messages') return chatSend(env, me, await body(req));
+  if (m === 'POST' && path === '/api/chat/read') return chatRead(env, me.id, (await body(req)).with);
+  if (m === 'POST' && path === '/api/block') return block(env, me.id, (await body(req)).id);
+  if (m === 'DELETE' && path.startsWith('/api/block/')) return unblock(env, me.id, path.slice('/api/block/'.length));
+  if (m === 'POST' && path === '/api/report') return report(env, me.id, await body(req));
+  // clans
+  if (m === 'GET' && path === '/api/clans') return clanSearch(env, new URL(req.url).searchParams.get('q') ?? '');
+  if (m === 'GET' && path === '/api/clans/mine') return clanMine(env, me.id);
+  if (m === 'POST' && path === '/api/clans') return clanCreate(env, me, await body(req));
+  if (m === 'PUT' && path === '/api/clans/mine') return clanUpdate(env, me, await body(req));
+  if (m === 'POST' && path === '/api/clans/join') return clanJoin(env, me, await body(req));
+  if (m === 'POST' && path === '/api/clans/leave') return clanLeave(env, me);
+  if (m === 'POST' && path === '/api/clans/kick') return clanKick(env, me, (await body(req)).id);
+  if (m === 'POST' && path === '/api/clans/promote') return clanPromote(env, me, (await body(req)).id);
+  if (m === 'GET' && path === '/api/admin/reports') {
+    if (!isAdmin(env, me)) throw new HttpError(403, 'Réservé au créateur du jeu.');
+    return adminReports(env);
+  }
+  if (m === 'POST' && path.startsWith('/api/admin/reports/')) {
+    if (!isAdmin(env, me)) throw new HttpError(403, 'Réservé au créateur du jeu.');
+    return adminReportAction(env, Number(path.slice('/api/admin/reports/'.length)), (await body(req)).action);
+  }
   if (m === 'POST' && path === '/api/coach') return coach(env, me.id, await body(req));
   if (m === 'PUT' && path === '/api/password') return changePassword(env, req, me);
   if (m === 'PUT' && path === '/api/level') return chooseLevel(env, me.id, (await body(req)).level);

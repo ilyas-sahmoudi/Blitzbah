@@ -3,6 +3,8 @@
 import { engine, type GameState } from './engine';
 import { rewardOnline, type Env } from './index';
 import { newElo, scoreOf } from '../../shared/elo';
+import { cleanChat } from './filter';
+import { addClanPoints } from './social';
 
 type Color = 'w' | 'b';
 export interface Player { id: string; name: string; elo: number; avatar: string; frame: string }
@@ -37,6 +39,7 @@ export class GameRoom implements DurableObject {
   private score: Record<string, number> = {};             // points de chacun dans leurs face-à-face
   private rematch = new Set<Color>();
   private chat: { from: Color; text: string; at: number }[] = [];
+  private lastChat = new Map<string, number>();
   private loaded = false;
 
   constructor(private state: DurableObjectState, private env: Env) {}
@@ -205,7 +208,10 @@ export class GameRoom implements DurableObject {
         if (this.takeback) { const from = this.takeback; this.takeback = null; this.broadcast({ t: 'takeback-declined', from, by: color }); }
         return;
       case 'chat': {
-        const text = String(msg.text ?? '').trim().slice(0, 140);
+        const now = Date.now();
+        if (now - (this.lastChat.get(id) ?? 0) < 800) return;      // pas plus d'un message par seconde
+        this.lastChat.set(id, now);
+        const { text } = cleanChat(msg.text, 140);
         if (!text) return;
         const line = { from: color, text, at: Date.now() };
         this.chat.push(line);
@@ -344,6 +350,11 @@ export class GameRoom implements DurableObject {
       const plies = Math.ceil(this.moves.length / 2);
       await rewardOnline(this.env, white.id, rated, winner === null ? null : winner === 'w', plies);
       await rewardOnline(this.env, black.id, rated, winner === null ? null : winner === 'b', plies);
+      // points de clan : partie classée seulement (victoire 3, nulle 1)
+      if (rated) {
+        await addClanPoints(this.env, white.id, winner === 'w' ? 3 : winner === null ? 1 : 0);
+        await addClanPoints(this.env, black.id, winner === 'b' ? 3 : winner === null ? 1 : 0);
+      }
     }
     this.result = { result, reason, winner, delta };
     if (!aborted) await this.loadScore();

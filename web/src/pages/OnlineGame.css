@@ -46,3 +46,5 @@
 @media (max-width: 900px) {
   .chat { min-height: 250px; }
 }
+.side-tabs .report-opp { margin-inline-start: auto; flex: 0 0 auto; background: none; opacity: 0.6; padding: 6px 8px; }
+.side-tabs .report-opp:hover { opacity: 1; }

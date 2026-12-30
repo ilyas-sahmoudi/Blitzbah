@@ -16,6 +16,41 @@ interface AdminData {
   logins: { at: number; method: string; id: string; name: string }[];
 }
 
+interface Report { id: number; reason: string; excerpt: string | null; created_at: number; message_id: number | null; target_id: string; target: string; reporter: string; muted_until: number | null; total: number }
+const REASON: Record<string, string> = { insultes: 'Insultes', harcelement: 'Harcèlement', arnaque: 'Arnaque / lien', triche: 'Triche', autre: 'Autre' };
+
+// Signalements du chat : masquer le message, couper le chat 7 jours, ou classer sans suite
+function Reports() {
+  const [list, setList] = useState<Report[] | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => { call<{ reports: Report[] }>('/admin/reports').then((r) => setList(r.reports)).catch((e: Error) => setError(e.message)); }, []);
+  useEffect(load, [load]);
+  const act = (id: number, action: 'hide' | 'mute' | 'dismiss') =>
+    call<{ reports: Report[] }>(`/admin/reports/${id}`, { method: 'POST', body: JSON.stringify({ action }) }).then((r) => setList(r.reports)).catch((e: Error) => setError(e.message));
+  if (error) return <p className="auth-error">{error}</p>;
+  if (!list) return <p className="muted">Chargement…</p>;
+  if (!list.length) return <p className="muted admin-empty">Aucun signalement en attente. 👍</p>;
+  return (
+    <ul className="admin-list admin-reports">
+      {list.map((r) => (
+        <li key={r.id}>
+          <span className="admin-who">
+            <b translate="no">{r.target}</b>
+            <small className="muted">{REASON[r.reason] ?? r.reason} · signalé par <span translate="no">{r.reporter}</span> · {when(r.created_at)} · {r.total} signalement{r.total > 1 ? 's' : ''} au total
+              {r.muted_until && r.muted_until > Date.now() ? ' · chat coupé' : ''}</small>
+            {r.excerpt && <q translate="no">{r.excerpt}</q>}
+          </span>
+          <span className="report-actions">
+            <button className="btn" onClick={() => act(r.id, 'hide')} title="Masquer le message">🙈 Masquer</button>
+            <button className="btn" onClick={() => act(r.id, 'mute')} title="Masquer et couper son chat 7 jours">🔇 7 jours</button>
+            <button className="btn" onClick={() => act(r.id, 'dismiss')} title="Rien à faire">✓ OK</button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const METHOD: Record<string, string> = { password: 'Mot de passe', google: 'Google', register: 'Inscription' };
 const REFRESH_MS = 15_000;
 
@@ -35,7 +70,7 @@ const face = (avatar: string) => itemById(avatar)?.avatar ?? '♞';
 export function AdminPanel({ onClose }: { onClose: () => void }) {
   const [data, setData] = useState<AdminData | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'live' | 'logins' | 'players'>('live');
+  const [tab, setTab] = useState<'live' | 'logins' | 'players' | 'reports'>('live');
 
   const load = useCallback(() => {
     call<AdminData>('/admin/connexions').then((d) => { setData(d); setError(''); }).catch((e: Error) => setError(e.message));
@@ -67,6 +102,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
               <button className={tab === 'live' ? 'on' : ''} onClick={() => setTab('live')}>En ligne ({online.length})</button>
               <button className={tab === 'logins' ? 'on' : ''} onClick={() => setTab('logins')}>Connexions</button>
               <button className={tab === 'players' ? 'on' : ''} onClick={() => setTab('players')}>Tous les joueurs</button>
+              <button className={tab === 'reports' ? 'on' : ''} onClick={() => setTab('reports')}>🚩 Signalements</button>
             </div>
 
             {tab === 'live' && (
@@ -96,6 +132,8 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
                 </ul>
               )
             )}
+
+            {tab === 'reports' && <Reports />}
 
             {tab === 'players' && (
               <div className="admin-table-wrap">

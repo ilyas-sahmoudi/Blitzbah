@@ -13,6 +13,7 @@ import { useClaimable } from '../store/missions';
 import { openDailyGift, useGiftAvailable } from './DailyGift';
 import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
+import { openChat, useUnread } from '../store/chat';
 import './TopBar.css';
 
 export type Tab = 'home' | 'shop' | 'missions' | 'ranking' | 'puzzles';
@@ -34,6 +35,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const music = useMusic();
   const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | 'theme' | 'music' | 'admin' | 'lang' | null>(null);
   const lang = useLang();
+  const unread = useUnread();
   const { level, progress } = levelOf(p.xp);
   // le « + » mène aux packs de la boutique
   const openPacks = () => { onTab('shop'); setTimeout(() => document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' }), 80); };
@@ -60,6 +62,11 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           <button className="icon-btn" title={gift ? 'Cadeau du jour à récupérer' : 'Récompenses à réclamer'} onClick={() => (gift ? openDailyGift() : onTab('missions'))}>
             🎁{claimable + (gift ? 1 : 0) > 0 && <span className="dot">{claimable + (gift ? 1 : 0)}</span>}
           </button>
+          {session && (
+            <button className="icon-btn chat-btn" title="Discussions : amis et clan" onClick={() => openChat()}>
+              💬{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+          )}
           <button className={`icon-btn ${music.status === 'playing' ? 'sound-on' : ''}`} title="Musique" onClick={() => setPanel('music')}>🎵</button>
           <button className="icon-btn" title="Thème" onClick={() => setPanel('theme')}>🎨</button>
           <button className="icon-btn lang-btn" title="Langue" onClick={() => setPanel('lang')} translate="no">🌐<span>{LANGS.find((l) => l.id === lang)?.short}</span></button>

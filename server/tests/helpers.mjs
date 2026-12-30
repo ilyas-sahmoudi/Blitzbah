@@ -86,6 +86,7 @@ export function client() {
     get: (p) => req('GET', p),
     post: (p, d = {}) => req('POST', p, d),
     put: (p, d = {}) => req('PUT', p, d),
+    del: (p) => req('DELETE', p),
     get cookie() { return cookie; },
   };
 }

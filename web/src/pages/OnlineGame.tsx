@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ReportDialog } from '../components/ChatPanel';
 import { t } from '../i18n';
 import { Avatar, VictoryEffect } from '../components/Avatar';
 import { BoardView, useBoardView, ViewToggle } from '../components/BoardView';
@@ -38,6 +39,7 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
   const sound = useSound();
   const [drawing, setDrawing] = useState(false);
   const [sideTab, setSideTab] = useState<'chat' | 'notes'>('chat');
+  const [reporting, setReporting] = useState(false);
   // coach après la partie : analyse avec le moteur de la page (pas d'aide pendant une partie contre un vrai joueur)
   const [coachEngine, setCoachEngine] = useState<Engine | null>(null);
   useEffect(() => { enginePromise.then(setCoachEngine); }, []);
@@ -180,6 +182,7 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
             <div className="side-tabs">
               <button className={sideTab === 'chat' ? 'on' : ''} onClick={() => setSideTab('chat')}>Discussion</button>
               <button className={sideTab === 'notes' ? 'on' : ''} onClick={() => setSideTab('notes')}>Notes</button>
+              <button className="report-opp" title="Signaler l’adversaire" onClick={() => setReporting(true)}>🚩</button>
             </div>
           )}
           {sideTab === 'notes' ? (
@@ -189,7 +192,7 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
           <div className="chat-lines">
             {g.chat.length === 0 && <span className="muted">Dis bonjour à ton adversaire 👋</span>}
             {g.chat.map((l, i) => (
-              <p key={i} className={l.from === you ? 'mine' : ''}><b>{playerOf(l.from)?.name ?? '?'}</b> {l.text}</p>
+              <p key={i} className={l.from === you ? 'mine' : ''} translate="no"><b>{playerOf(l.from)?.name ?? '?'}</b> {l.text}</p>
             ))}
             <div ref={chatEnd} />
           </div>
@@ -209,6 +212,13 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
           )}
           </>}
         </div>
+
+        {reporting && you && (() => {
+          const opp = playerOf(you === 'w' ? 'b' : 'w');
+          if (!opp) return null;
+          const said = g.chat.filter((l) => l.from !== you).slice(-3).map((l) => l.text).join(' | ');
+          return <ReportDialog id={opp.id} name={opp.name} excerpt={said || undefined} onClose={() => setReporting(false)} />;
+        })()}
 
         <div className="actions">
           <button className="btn" onClick={g.offerDraw} disabled={g.phase !== 'playing' || !you || g.drawOffer === you}>½ Nulle</button>

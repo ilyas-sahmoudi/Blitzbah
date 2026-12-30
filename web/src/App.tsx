@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './components/Avatar';
 import { DailyGift } from './components/DailyGift';
+import { ChatFab, ChatPanel } from './components/ChatPanel';
 import { useWelcomeBonus, WelcomeBonus } from './components/WelcomeBonus';
 import { useIntroPlaying } from './components/Intro';
 import { Toasts } from './components/Toast';
@@ -140,6 +141,8 @@ export function App() {
       )}
       <Searching onBot={startAI} />
       <WelcomeBonus bonus={introPlaying ? null : welcome} onClose={closeWelcome} />
+      <ChatPanel />
+      {!inGame && <ChatFab />}
       {accountReady && !introPlaying && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {inv && (
         <div className="overlay">

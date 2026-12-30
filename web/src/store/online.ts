@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { toast } from '../components/Toast';
 import { getSession, wsUrl } from './auth';
+import { loadOverview, onChatEvent, resetChat } from './chat';
+import { loadClan, resetClan } from './clan';
 
 // Connexion au salon : amis en ligne, partie rapide, invitations.
 export interface Opponent { id: string; name: string; elo: number; avatar: string; frame: string }
@@ -47,7 +49,7 @@ export function connectLobby() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     switch (m.t) {
-      case 'hello': set({ online: m.online }); break;
+      case 'hello': set({ online: m.online }); loadOverview(); break;
       case 'presence':
         set({ online: m.online ? [...new Set([...state.online, m.id])] : state.online.filter((id) => id !== m.id) });
         break;
@@ -58,6 +60,14 @@ export function connectLobby() {
       case 'invite-declined': toast(t('{name} a refusé ton défi.', { name: m.by })); break;
       case 'friend-request': toast(t('{name} veut devenir ton ami.', { name: m.from })); friendHandlers.forEach((h) => h()); break;
       case 'friend-accepted': toast(t('{name} a accepté ta demande d\u2019ami !', { name: m.by }), 'ok'); friendHandlers.forEach((h) => h()); break;
+      case 'chat': onChatEvent(m); break;
+      case 'clan':
+        if (m.event === 'join') toast(t('{name} a rejoint ton clan !', { name: m.name }), 'ok');
+        else if (m.event === 'leave') toast(t('{name} a quitté ton clan.', { name: m.name }));
+        else if (m.event === 'kicked') toast(t('Tu as été retiré du clan {clan}.', { clan: m.clan }));
+        else if (m.event === 'chef') toast(t('Tu es maintenant le chef du clan {clan} !', { clan: m.clan }), 'ok');
+        loadClan();
+        break;
       case 'error': toast(m.error, 'error'); break;
     }
   };
@@ -74,6 +84,8 @@ export function disconnectLobby() {
   ws?.close();
   ws = null;
   set({ connected: false, online: [], queue: null, invite: null });
+  resetChat();
+  resetClan();
 }
 
 export const joinQueue = (base: number, inc: number) => send({ t: 'queue', base, inc }) || toast('Connexion au serveur en cours…');
