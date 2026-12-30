@@ -15,6 +15,7 @@ import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
 import { openChat, useUnread } from '../store/chat';
 import './TopBar.css';
+import { LogoBadge } from './LogoBadge';
 
 export type Tab = 'home' | 'shop' | 'missions' | 'ranking' | 'puzzles';
 
@@ -43,7 +44,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
     <header className="topbar">
       <div className="topbar-row">
         <button className="brand" onClick={() => onTab('home')}>
-          <img src="/crest.svg" alt="" />
+          <LogoBadge className="brand-logo" />
           <span>SHMD <b className="gold-text">Chess</b></span>
         </button>
         <div className="currencies">

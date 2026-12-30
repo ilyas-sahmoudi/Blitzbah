@@ -64,3 +64,10 @@
 /* Logo du jeu en avatar : fond de l'écusson selon le thème */
 :root { --crest-shield-a: #2a2a30; --crest-shield-b: #0b0b0e; --crest-line: #121216; }
 .av-inner .crest-logo { display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+
+/* ---------- Logo de l'appli (médaillon rond + écusson, comme l'avatar « logo ») ---------- */
+.logo-badge { display: inline-grid; place-items: center; flex-shrink: 0; border-radius: 50%; padding: 2px;
+  background: rgba(255, 255, 255, 0.25); }
+.logo-badge-in { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 30% 30%, var(--violet-2), var(--violet)); }
+.logo-badge .crest-logo { display: block; width: 72%; height: 72%; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }

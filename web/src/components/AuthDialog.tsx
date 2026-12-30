@@ -9,6 +9,7 @@ import { useProfile } from '../store/profile';
 import { ProfileDialog } from './ProfileDialog';
 import { toast } from './Toast';
 import './AuthDialog.css';
+import { LogoBadge } from './LogoBadge';
 
 // Bouton officiel « Continuer avec Google » (chargé seulement si l'identifiant est configuré)
 declare global {
@@ -83,7 +84,7 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
   return (
     <div className="overlay" onClick={onClose}>
       <form className="dialog auth-dialog panel" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <img src="/crest.svg" alt="" className="auth-crest" />
+        <LogoBadge className="auth-crest" />
         <h2>{mode === 'login' ? 'Se connecter' : 'Créer un compte'}</h2>
         <div className="auth-switch">
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => { setMode('login'); setError(''); }}>Connexion</button>
