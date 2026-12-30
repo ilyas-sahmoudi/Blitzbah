@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { toast } from '../components/Toast';
-import { getSession, wsUrl } from './auth';
+import { getSession, openSocket } from './auth';
 import { loadOverview, onChatEvent, resetChat } from './chat';
 import { loadClan, resetClan } from './clan';
 
@@ -39,7 +39,7 @@ function send(msg: unknown) {
 export function connectLobby() {
   wanted = true;
   if (!getSession() || ws) return;
-  ws = new WebSocket(wsUrl('/lobby'));
+  ws = openSocket('/lobby');
   ws.onopen = () => {
     retry = 0;
     set({ connected: true });

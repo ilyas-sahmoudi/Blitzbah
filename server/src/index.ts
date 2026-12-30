@@ -157,6 +157,25 @@ async function currentUser(env: Env, req: Request) {
   return { ...row, tokenHash: hash, token, fromCookie };
 }
 
+// Ticket WebSocket (copie du site sur une autre adresse, ex. Vercel) : 60 s, une seule fois.
+const WS_TICKET_MS = 60_000;
+async function createWsTicket(env: Env, userId: string) {
+  const ticket = randomHex(32);
+  await env.DB.prepare('INSERT INTO ws_tickets (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+    .bind(await sha256(ticket), userId, Date.now() + WS_TICKET_MS).run();
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM ws_tickets WHERE expires_at < ?').bind(Date.now()).run();
+  return { ticket };
+}
+
+async function userFromWsTicket(env: Env, ticket: string) {
+  if (!/^[0-9a-f]{64}$/.test(ticket)) throw new HttpError(401, 'Non connecté.');
+  const hash = await sha256(ticket);
+  const row = await env.DB.prepare('DELETE FROM ws_tickets WHERE token_hash = ? RETURNING user_id, expires_at')
+    .bind(hash).first<{ user_id: string; expires_at: number }>();
+  if (!row || row.expires_at < Date.now()) throw new HttpError(401, 'Ticket expiré, reconnecte-toi.');
+  return { id: row.user_id };
+}
+
 // Session glissante : tant que le joueur revient, il reste connecté.
 async function renewSession(env: Env, req: Request, me: Awaited<ReturnType<typeof currentUser>>) {
   const soon = me.expires_at - Date.now() < RENEW_DAYS * 86400_000;
@@ -733,6 +752,7 @@ async function route(env: Env, req: Request, path: string) {
 
   const me = await currentUser(env, req);
   if (m === 'GET' && path === '/api/me') return new WithCookie(await account(env, me.id), await renewSession(env, req, me));
+  if (m === 'POST' && path === '/api/ws-ticket') return createWsTicket(env, me.id);
   if (m === 'POST' && path === '/api/games/code') return { code: newCode() };
   if (m === 'GET' && path === '/api/games') return recentGames(env, me.id);
   if (m === 'GET' && path === '/api/admin/connexions') {
@@ -821,12 +841,14 @@ export default {
     if (req.headers.get('Upgrade') === 'websocket') {
       if (origin && !allowed) return new Response('Origine refusée', { status: 403 });
       try {
-        const me = await currentUser(env, req);
+        const url = new URL(req.url);
+        const ticket = url.searchParams.get('ticket');
+        url.searchParams.delete('ticket');
+        const me = ticket ? await userFromWsTicket(env, ticket) : await currentUser(env, req);
         const player = await playerOf(env, me.id);
-        if (path === '/api/lobby') return socket(env, env.LOBBY, 'main', req, player);
+        if (path === '/api/lobby') return socket(env, env.LOBBY, 'main', new Request(url, req), player);
         const m = path.match(/^\/api\/play\/([A-Z0-9]{6})$/);
         if (m) {
-          const url = new URL(req.url);
           url.searchParams.set('code', m[1]);
           return socket(env, env.ROOM, m[1], new Request(url, req), player);
         }

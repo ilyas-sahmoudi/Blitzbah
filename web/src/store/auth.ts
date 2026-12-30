@@ -86,6 +86,55 @@ export function wsUrl(path: string) {
   return url.toString();
 }
 
+// Copie du site sur une autre adresse (ex. Vercel) : les WebSocket vont directement au serveur
+// (VITE_WS_ORIGIN), qui ne reçoit pas le cookie. On demande d'abord un ticket (60 s, une fois).
+const WS_ORIGIN = import.meta.env.VITE_WS_ORIGIN ?? '';
+
+class TicketSocket {
+  onopen: ((e: Event) => void) | null = null;
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onclose: ((e: CloseEvent) => void) | null = null;
+  onerror: ((e: Event) => void) | null = null;
+  private sock: WebSocket | null = null;
+  private done = false;
+
+  constructor(path: string) {
+    call<{ ticket: string }>('/ws-ticket', { method: 'POST' }).then(({ ticket }) => {
+      if (this.done) return;
+      const url = `${WS_ORIGIN}/api${path}${path.includes('?') ? '&' : '?'}ticket=${ticket}`;
+      const s = new WebSocket(url);
+      this.sock = s;
+      s.onopen = (e) => this.onopen?.(e);
+      s.onmessage = (e) => this.onmessage?.(e);
+      s.onerror = (e) => this.onerror?.(e);
+      s.onclose = (e) => { this.done = true; this.onclose?.(e); };
+    }).catch(() => this.finish());
+  }
+
+  get readyState() {
+    if (this.sock) return this.sock.readyState;
+    return this.done ? WebSocket.CLOSED : WebSocket.CONNECTING;
+  }
+
+  send(data: string) { this.sock?.send(data); }
+
+  close(code?: number, reason?: string) {
+    if (this.sock) this.sock.close(code, reason);
+    else this.finish();
+  }
+
+  private finish() {
+    if (this.done) return;
+    this.done = true;
+    setTimeout(() => this.onclose?.(new CloseEvent('close', { code: 1006 })), 0);
+  }
+}
+
+export function openSocket(path: string): WebSocket {
+  if (!WS_ORIGIN) return new WebSocket(wsUrl(path));
+  return new TicketSocket(path) as unknown as WebSocket;
+}
+
 // Profil d'invité envoyé à l'inscription, pour garder jetons et achats.
 function guestProgress() {
   const { name: _name, ...rest } = getProfile();

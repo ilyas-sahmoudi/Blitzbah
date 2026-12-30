@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from '../components/Toast';
 import type { Engine, GameState } from '../engine/wasm';
-import { wsUrl } from '../store/auth';
+import { openSocket } from '../store/auth';
 import type { Opponent } from '../store/online';
 import { onlineReward } from '../../../shared/economy';
 import { enginePromise } from './useGame';
@@ -56,7 +56,7 @@ export function useOnlineGame(setup: OnlineSetup) {
     let ping = 0;
     const connect = (create: boolean) => {
       const q = create ? `?create=1&base=${setup.base ?? 0}&inc=${setup.inc ?? 0}` : '';
-      const sock = new WebSocket(wsUrl(`/play/${setup.code}${q}`));
+      const sock = openSocket(`/play/${setup.code}${q}`);
       ws.current = sock;
       sock.onopen = () => {
         opened.current = true; retry = 0; setReconnecting(false);
