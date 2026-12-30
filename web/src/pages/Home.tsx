@@ -75,7 +75,7 @@ export function Home({ play, resume, openTab }: HomeActions) {
           <span className="guest-icon">👤</span>
           <div className="guest-text">
             <b>Tu joues en invité</b>
-            <span>Crée ton compte gratuit : tes jetons sont gardés, tu entres dans le classement et tu joues avec tes amis.</span>
+            <span>Crée ton compte gratuit : <b className="gold-text">2 000 🪙 et 200 💎 offerts</b>, tu entres dans le classement et tu joues avec tes amis.</span>
           </div>
           <div className="guest-actions">
             <button className="btn btn-gold" onClick={() => setAuth('register')}>Créer un compte</button>

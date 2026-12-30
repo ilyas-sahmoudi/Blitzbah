@@ -4,7 +4,8 @@ import { AuthDialog } from '../components/AuthDialog';
 import { toast } from '../components/Toast';
 import { LEVELS, type Setup } from '../game/useGame';
 import { AI_COINS as REWARDS } from '../../../shared/economy';
-import { BOT_ELO } from '../../../shared/elo';
+import { BOT_ELO, closestBotLevel } from '../../../shared/elo';
+import { GUEST_START_ELO, useProfile } from '../store/profile';
 import type { OnlineSetup } from '../game/useOnlineGame';
 import { call, useSession } from '../store/auth';
 import './PlaySetup.css';
@@ -49,7 +50,10 @@ export function PlaySetup({ onStart, onOnline, onQuick, onClose, initialMode = '
     if (!/^[A-Z0-9]{6}$/.test(c)) { toast('Le code fait 6 caractères.', 'error'); return; }
     onOnline({ code: c });
   };
-  const [level, setLevel] = useState(2);   // Facile par défaut
+  const profile = useProfile();
+  // L'IA est choisie selon l'Elo : celui du compte, ou celui estimé pour l'invité dans ce navigateur
+  const myElo = session ? session.user.elo : profile.guestElo ?? GUEST_START_ELO;
+  const level = closestBotLevel(myElo);
   const [color, setColor] = useState<'w' | 'b' | 'r'>('w');
   const [time, setTime] = useState(2);
 
@@ -79,16 +83,18 @@ export function PlaySetup({ onStart, onOnline, onQuick, onClose, initialMode = '
 
         {mode === 'ai' && (
           <>
-            <h3>Niveau de l'IA</h3>
-            <div className="chips levels">
-              {LEVELS.map((l, i) => (
-                <button key={l} className={`chip ${level === i ? 'on' : ''}`} onClick={() => setLevel(i)}>
-                  <span className="lv-name">{l}</span><span className="lv-bars" aria-hidden>{Array.from({ length: 7 }, (_, k) => <i key={k} className={k <= i ? 'on' : ''} />)}</span>
-                  <small>{BOT_ELO[i]} Elo · +{REWARDS[i]} 🪙</small>
-                </button>
-              ))}
+            <h3>Ton adversaire</h3>
+            <div className="ai-match">
+              <span className="ai-face">🤖</span>
+              <div className="ai-info">
+                <b>IA {LEVELS[level]} <small>· {BOT_ELO[level]} Elo</small></b>
+                <span className="lv-bars" aria-hidden>{Array.from({ length: LEVELS.length }, (_, k) => <i key={k} className={k <= level ? 'on' : ''} />)}</span>
+                <small className="muted">Choisie selon ton Elo ({myElo}) · victoire : +{REWARDS[level]} 🪙</small>
+              </div>
             </div>
-            <p className="muted online-info">{session ? <>Partie classée · ton Elo : <b>{session.user.elo}</b></> : 'Connecte-toi pour que tes parties comptent pour ton Elo.'}</p>
+            <p className="muted online-info">{session
+              ? <>Partie classée : gagne pour monter, et l&apos;IA deviendra plus forte avec toi.</>
+              : <>En invité, ton Elo est gardé dans ce navigateur. Connecte-toi pour qu&apos;il compte dans le classement.</>}</p>
             <h3>Votre couleur</h3>
             <div className="chips">
               <button className={`chip ${color === 'w' ? 'on' : ''}`} onClick={() => setColor('w')}>

@@ -1,5 +1,5 @@
 // API des comptes SHMD Chess : inscription, connexion (email ou Google) et sauvegarde du profil.
-import { apply, newWallet, sanitizeGuest, type Action, type Wallet } from '../../shared/economy';
+import { apply, newWallet, sanitizeGuest, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS } from '../../shared/catalog';
 import { AI_LEVELS, BOT_ELO, botId, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
 import puzzlesData from '../../web/public/puzzles.json';
@@ -171,14 +171,36 @@ async function account(env: Env, userId: string) {
   ).bind(userId).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null;
       elo: number; level: number | null; rated_games: number; games: number; wins: number; draws: number; losses: number; first_name: string | null; gender: string | null;
       birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
+  const welcome = await grantWelcome(env, userId);
   const prof = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
   return {
+    ...(welcome ? { welcome: WELCOME_BONUS } : {}),
     user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash, admin: isAdmin(env, user!),
       elo: user!.elo, ratedGames: user!.rated_games, needLevel: user!.level === null && user!.rated_games === 0, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
       details: { firstName: user!.first_name ?? '', gender: user!.gender ?? '', birthday: user!.birthday ?? '', country: user!.country ?? '',
         city: user!.city ?? '', phone: user!.phone ?? '', contactOk: !!user!.contact_ok, bio: user!.bio ?? '' } },
     profile: prof ? await adminify(env, userId, { ...newWallet(), ...JSON.parse(prof.data) }) : null,
   };
+}
+
+// Bonus de bienvenue, une seule fois par compte. Tout se fait dans une seule requête SQL :
+// la condition empêche de le donner deux fois, et rien d'autre du profil n'est réécrit.
+// Renvoie vrai s'il vient d'être donné.
+async function grantWelcome(env: Env, userId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const { meta } = await env.DB.prepare(
+    `UPDATE profiles SET data = json_set(data,
+        '$.coins', COALESCE(json_extract(data, '$.coins'), 100) + ?,
+        '$.gems', COALESCE(json_extract(data, '$.gems'), 5) + ?,
+        '$.welcome', ?), updated_at = ?
+      WHERE user_id = ? AND json_extract(data, '$.welcome') IS NULL`,
+  ).bind(WELCOME_BONUS.coins, WELCOME_BONUS.gems, today, Date.now(), userId).run();
+  if ((meta.changes ?? 0) > 0) return true;
+  // compte sans profil enregistré : on le crée avec le bonus
+  const w = newWallet();
+  const { meta: ins } = await env.DB.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING')
+    .bind(userId, JSON.stringify({ ...w, coins: w.coins + WELCOME_BONUS.coins, gems: w.gems + WELCOME_BONUS.gems, welcome: today }), Date.now()).run();
+  return (ins.changes ?? 0) > 0;
 }
 
 export async function saveProfile(env: Env, userId: string, text: string) {

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askAI } from '../engine/ai';
 import { loadEngine, type Engine, type GameState } from '../engine/wasm';
 import { aiReward } from '../../../shared/economy';
-import { refreshAccount } from '../store/auth';
+import { BOT_ELO, newElo, scoreOf } from '../../../shared/elo';
+import { getSession, refreshAccount } from '../store/auth';
+import { getProfile, GUEST_START_ELO, updateProfile } from '../store/profile';
 import { act, type EloChange } from '../store/wallet';
 import { saveOwnPuzzle } from '../store/puzzles';
 
@@ -75,6 +77,12 @@ export function useGame(setup: Setup) {
       setResult((x) => x && { ...x, elo });
       refreshAccount();
     });
+    // invité : son Elo estimé bouge comme celui d'un compte (sans conseil ni annulation), pour choisir la prochaine IA
+    if (setup.mode === 'ai' && !getSession() && !usedHelp.current && played.length >= 4) {
+      const p = getProfile();
+      const before = p.guestElo ?? GUEST_START_ELO;
+      updateProfile({ guestElo: newElo(before, p.guestGames ?? 0, BOT_ELO[setup.level], scoreOf(win)), guestGames: (p.guestGames ?? 0) + 1 });
+    }
     // un mat de la partie devient un puzzle « tiré de tes parties »
     if (winner && engine?.gameState(played).status === 'checkmate') saveOwnPuzzle(played);
     const outcome = winner === null ? 'draw' : win === false ? 'loss' : 'win';

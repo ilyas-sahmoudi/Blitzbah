@@ -112,7 +112,7 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
             <button type="button" onClick={() => setShow((s) => !s)} aria-label="Afficher le mot de passe">{show ? '🙈' : '👁'}</button>
           </span>
         </label>
-        {mode === 'register' && <small className="muted">8 caractères minimum. Tes jetons et tes achats d&apos;invité sont gardés.</small>}
+        {mode === 'register' && <small className="muted">8 caractères minimum. Tes jetons et tes achats d&apos;invité sont gardés, et tu reçois <b>2 000 🪙 + 200 💎</b> en bonus de bienvenue.</small>}
         {mode === 'register' && (
           <div className="auth-level">
             <b>Ton niveau <small className="muted">(ton Elo de départ)</small></b>

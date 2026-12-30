@@ -8,7 +8,10 @@ export interface Profile extends Wallet {
   name: string;
   avatar: string;
   notifications: number;
+  guestElo?: number;      // invité : Elo estimé dans ce navigateur, pour choisir l'IA (le compte a son vrai Elo)
+  guestGames?: number;
 }
+export const GUEST_START_ELO = 600;
 
 const KEY = 'shmd.profile';
 const initial: Profile = { name: 'Joueur', avatar: '♞', coins: 100, gems: 5, xp: 0, notifications: 1,

@@ -21,6 +21,7 @@ export interface Wallet {
   solved?: string[];
   myPuzzles?: { id: string; mate: number; moves: string[]; solution: string[]; own?: boolean }[];
   gift?: { last: string; streak: number };     // cadeau du jour : dernier jour récupéré et série (1 à 7)
+  welcome?: string;                            // bonus de bienvenue du compte déjà donné (date)
 }
 
 export interface Mission { id: string; text: string; stat: Stat; goal: number; coins: number; gems?: number; xp: number }
@@ -66,6 +67,8 @@ export function onlineReward(rated: boolean, win: boolean | null) {
 }
 export const PUZZLE_COINS: Record<number, number> = { 1: 5, 2: 10, 3: 15 };
 export const DAILY_PUZZLE = { coins: 30, gems: 1 };
+// Bonus de bienvenue : donné une seule fois à chaque compte (nouveau ou ancien), à la connexion
+export const WELCOME_BONUS = { coins: 2000, gems: 200 };
 // Cadeau du jour : une série de 7 jours, qui repart au jour 1 si on manque un jour (minuit, heure du Maroc / UTC).
 export const DAILY_GIFTS: { coins: number; gems: number }[] = [
   { coins: 50, gems: 0 }, { coins: 75, gems: 0 }, { coins: 100, gems: 0 }, { coins: 0, gems: 1 },

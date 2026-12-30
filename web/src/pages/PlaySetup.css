@@ -42,3 +42,11 @@
 .lv-bars i { width: 9px; height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
 .lv-bars i.on { background: var(--gold); }
 @media (max-width: 640px) { .chips.levels { grid-template-columns: repeat(2, 1fr); } }
+
+/* Contre l'IA : adversaire choisi selon l'Elo */
+.ai-match { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--gold); }
+.ai-face { font-size: 34px; line-height: 1; }
+.ai-info { display: flex; flex-direction: column; gap: 5px; }
+.ai-info b { font-size: 18px; }
+.ai-info b small { font-weight: 600; color: var(--gold-2); }
