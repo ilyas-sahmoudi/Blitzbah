@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AuthDialog } from '../components/AuthDialog';
+import { useSession } from '../store/auth';
 import { DAILY_PUZZLE } from '../../../shared/economy';
 import { ITEMS } from '../../../shared/catalog';
 import { useClaimable, useMissions } from '../store/missions';
@@ -24,6 +27,8 @@ export function Home({ play, resume, openTab }: HomeActions) {
   // Tout ce que montre l'accueil vient des vraies données du jeu : missions du jour, boutique, puzzle du jour.
   const { daily } = useMissions();
   const claimable = useClaimable();
+  const session = useSession();
+  const [auth, setAuth] = useState<'login' | 'register' | null>(null);
   const done = daily.filter((m) => m.done).length;
   const next = daily.find((m) => !m.done) ?? daily.find((m) => !m.claimed);
   const reward = (m: { coins: number; gems?: number }) => `${m.coins} 🪙` + (m.gems ? ` et ${m.gems} 💎` : '');
@@ -64,6 +69,21 @@ export function Home({ play, resume, openTab }: HomeActions) {
           ))}
         </div>
       </section>
+
+      {!session && (
+        <section className="guest-card panel">
+          <span className="guest-icon">👤</span>
+          <div className="guest-text">
+            <b>Tu joues en invité</b>
+            <span>Crée ton compte gratuit : tes jetons sont gardés, tu entres dans le classement et tu joues avec tes amis.</span>
+          </div>
+          <div className="guest-actions">
+            <button className="btn btn-gold" onClick={() => setAuth('register')}>Créer un compte</button>
+            <button className="btn" onClick={() => setAuth('login')}>Se connecter</button>
+          </div>
+        </section>
+      )}
+      {auth && createPortal(<AuthDialog initialMode={auth} onClose={() => setAuth(null)} />, document.body)}
 
       <section className="home-grid">
         <button className="tile tile-play shine" onClick={play}>

@@ -54,3 +54,18 @@
 /* case à cocher dans une fenêtre de compte : sur une ligne, à sa taille */
 .auth-dialog label.gate-check { flex-direction: row; font-weight: 500; }
 .auth-dialog .gate-check input { width: 18px; padding: 0; }
+/* Pseudo : vérification en direct */
+.name-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.name-hint.ok { color: #3ddc84; }
+.name-hint.bad { color: #ff8fa3; }
+.name-ideas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; }
+.name-ideas button { padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text);
+  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); }
+.name-ideas button:hover { border-color: var(--gold); }
+.auth-dialog input.bad { border-color: #ff5470; }
+.auth-dialog input.ok { border-color: #3ddc84; }
+.signup-chip { padding: 8px 16px; border-radius: 999px; font-weight: 800; color: #2a1700;
+  background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.login-chip.ghost { color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
+@media (max-width: 760px) { .signup-chip { display: none; } }
+.pm-edit-wrap { display: flex; flex-direction: column; gap: 4px; }

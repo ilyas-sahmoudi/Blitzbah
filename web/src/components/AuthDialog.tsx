@@ -5,6 +5,7 @@ import { Avatar } from './Avatar';
 import { LevelPicker } from './LevelPicker';
 import { PasswordDialog } from './PasswordDialog';
 import { AdminPanel } from './AdminPanel';
+import { NameHint, useNameCheck } from './NameCheck';
 import { ProfileDialog } from './ProfileDialog';
 import { toast } from './Toast';
 import './AuthDialog.css';
@@ -58,6 +59,8 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const nameState = useNameCheck(mode === 'register' ? name : '');
+  const nameBad = mode === 'register' && nameState.status === 'bad';
 
   const done = () => { toast(mode === 'register' ? 'Compte créé, bienvenue !' : 'Connecté !', 'ok'); onClose(); };
 
@@ -66,6 +69,7 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
     setError('');
     if (mode === 'register' && password.length < 8) { setError('Le mot de passe doit faire au moins 8 caractères.'); return; }
     if (mode === 'register' && level === null) { setError('Choisis ton niveau.'); return; }
+    if (nameState.status === 'bad' && mode === 'register') { setError(nameState.error); return; }
     setBusy(true);
     try {
       if (mode === 'register') await register(email, name, password, level!);
@@ -91,14 +95,16 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
         <GoogleButton onDone={done} onError={setError} />
         <div className="auth-or"><span>ou avec ton email</span></div>
 
+        {mode === 'register' && (
+          <label>Pseudo <small className="muted">(unique, visible par les autres joueurs)</small>
+            <input autoComplete="nickname" required minLength={3} maxLength={20} value={name}
+                   className={nameState.status === 'ok' ? 'ok' : nameBad ? 'bad' : ''} onChange={(e) => setName(e.target.value)} />
+            <NameHint state={nameState} onPick={setName} />
+          </label>
+        )}
         <label>Email
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        {mode === 'register' && (
-          <label>Pseudo
-            <input autoComplete="nickname" required minLength={3} maxLength={20} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-        )}
         <label>Mot de passe
           <span className="pw">
             <input type={show ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -115,7 +121,7 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
         )}
         {error && <p className="auth-error">{error}</p>}
 
-        <button className="btn btn-gold auth-submit" disabled={busy}>
+        <button className="btn btn-gold auth-submit" disabled={busy || nameBad}>
           {busy ? '…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
         </button>
         <button type="button" className="auth-later" onClick={onClose}>Plus tard, je joue en invité</button>
@@ -134,6 +140,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const [details, setDetails] = useState(false);
   const [password, setPassword] = useState(false);
   const [admin, setAdmin] = useState(false);
+  const renameState = useNameCheck(editing ? name : '', session?.user.name);
   if (!session) return null;
   if (admin) return <AdminPanel onClose={onClose} />;
   if (details) return <ProfileDialog onClose={onClose} />;
@@ -150,9 +157,12 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
           <Avatar emoji={look.avatar} frame={look.frame} size={56} />
           <div>
             {editing ? (
-              <span className="pm-edit">
-                <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} autoFocus />
-                <button className="btn btn-gold" onClick={saveName}>OK</button>
+              <span className="pm-edit-wrap">
+                <span className="pm-edit">
+                  <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} autoFocus />
+                  <button className="btn btn-gold" onClick={saveName} disabled={renameState.status === 'bad'}>OK</button>
+                </span>
+                <NameHint state={renameState} onPick={setName} />
               </span>
             ) : (
               <b>{session.user.name} <button className="pm-pen" onClick={() => setEditing(true)} aria-label="Modifier le pseudo">✎</button></b>

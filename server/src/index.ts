@@ -66,10 +66,15 @@ function cleanEmail(v: unknown) {
   if (!EMAIL_RE.test(email) || email.length > 120) throw new HttpError(400, 'Adresse email invalide.');
   return email;
 }
+// Pseudos réservés : personne ne peut se faire passer pour l'équipe du jeu ou pour l'IA.
+const RESERVED = ['admin', 'administrateur', 'moderateur', 'support', 'shmd', 'shmdchess', 'systeme', 'invite', 'joueur', 'ia', 'bot', 'joueursupprime'];
+const squash = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ _.-]/g, '');
 function cleanName(v: unknown) {
   const name = String(v ?? '').trim().replace(/\s+/g, ' ');
   if (name.length < 3 || name.length > 20) throw new HttpError(400, 'Le pseudo doit faire entre 3 et 20 caractères.');
-  if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) throw new HttpError(400, 'Le pseudo contient des caractères non autorisés.');
+  if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) throw new HttpError(400, 'Lettres, chiffres, espace, point, tiret ou _ seulement.');
+  const s = squash(name);
+  if (RESERVED.includes(s) || s.includes('admin') || s.startsWith('shmd')) throw new HttpError(400, 'Ce pseudo est réservé.');
   return name;
 }
 function cleanPassword(v: unknown) {
@@ -185,6 +190,22 @@ export async function saveProfile(env: Env, userId: string, text: string) {
 async function nameTaken(env: Env, name: string) {
   return !!(await env.DB.prepare('SELECT 1 FROM users WHERE name = ? COLLATE NOCASE').bind(name).first());
 }
+// La base refuse un pseudo déjà pris (index unique) : même message que la vérification.
+const isNameClash = (e: unknown) => /UNIQUE constraint failed: users\.name/i.test(String((e as Error)?.message ?? e));
+
+// Vérification en direct pendant que le joueur tape son pseudo, avec des idées s'il est pris.
+async function checkName(env: Env, raw: string) {
+  let name: string;
+  try { name = cleanName(raw); } catch (e) { return { ok: false, error: (e as HttpError).message, suggestions: [] }; }
+  if (!await nameTaken(env, name)) return { ok: true, name };
+  const base = name.replace(/[ _.-]+$/, '').slice(0, 15);
+  const year = new Date().getFullYear();
+  const ideas = [...new Set([`${base}${Math.floor(10 + Math.random() * 90)}`, `${base}_chess`, `${base}${year}`,
+    `${base}${Math.floor(100 + Math.random() * 900)}`, `the_${base}`].map((n) => n.slice(0, 20)))];
+  const taken = new Set((await env.DB.prepare(`SELECT name FROM users WHERE name COLLATE NOCASE IN (${ideas.map(() => '?').join(',')})`)
+    .bind(...ideas).all<{ name: string }>()).results.map((r) => r.name.toLowerCase()));
+  return { ok: false, error: 'Ce pseudo est déjà pris.', suggestions: ideas.filter((n) => !taken.has(n.toLowerCase())).slice(0, 3) };
+}
 
 // ---------- Routes ----------
 // Après inscription ou connexion : nouvelle session, jeton dans le cookie seulement.
@@ -214,7 +235,8 @@ async function register(env: Env, req: Request) {
   const id = crypto.randomUUID();
   const salt = randomHex(16);
   await env.DB.prepare('INSERT INTO users (id, email, name, pass_hash, pass_salt, created_at, terms_version, terms_at, elo, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), level ?? DEFAULT_ELO, level).run();
+    .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), level ?? DEFAULT_ELO, level).run()
+    .catch((e) => { throw isNameClash(e) ? new HttpError(409, 'Ce pseudo est déjà pris.') : e; });
   await saveProfile(env, id, profile);       // la progression d'invité suit le joueur (plafonnée)
   return signedIn(env, req, id, 'register');
 }
@@ -293,6 +315,9 @@ async function google(env: Env, req: Request) {
     const id = crypto.randomUUID();
     let name = (info.name ?? email?.split('@')[0] ?? 'Joueur').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 16).trim() || 'Joueur';
     if (name.length < 3) name = 'Joueur';
+    // nom Google réservé (« admin »…) ou pas valable : un pseudo neutre, que le joueur pourra changer
+    const blocked = (n: string) => { try { cleanName(n); return false; } catch { return true; } };
+    if (blocked(name)) name = 'Joueur' + Math.floor(1000 + Math.random() * 9000);
     while (await nameTaken(env, name)) name = name.slice(0, 15) + Math.floor(Math.random() * 10000);
     await env.DB.prepare('INSERT INTO users (id, email, name, google_sub, created_at, terms_version, terms_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(id, email, name, info.sub, Date.now(), cleanTerms(b.terms), Date.now()).run();
@@ -598,6 +623,7 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'POST' && path === '/api/register') return register(env, req);
   if (m === 'POST' && path === '/api/login') return login(env, req);
   if (m === 'POST' && path === '/api/google') return google(env, req);
+  if (m === 'GET' && path === '/api/name-check') return checkName(env, new URL(req.url).searchParams.get('name') ?? '');
 
   if (m === 'GET' && path === '/api/leaderboard') {
     let meId: string | null = null;
@@ -648,7 +674,8 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'PUT' && path === '/api/name') {
     const name = cleanName((await body(req)).name);
     if (name.toLowerCase() !== me.name.toLowerCase() && await nameTaken(env, name)) throw new HttpError(409, 'Ce pseudo est déjà pris.');
-    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, me.id).run();
+    await env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, me.id).run()
+      .catch((e) => { throw isNameClash(e) ? new HttpError(409, 'Ce pseudo est déjà pris.') : e; });
     return account(env, me.id);
   }
   throw new HttpError(404, 'Introuvable.');

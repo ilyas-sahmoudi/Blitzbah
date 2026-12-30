@@ -30,7 +30,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const gift = useGiftAvailable();
   const session = useSession();
   const music = useMusic();
-  const [panel, setPanel] = useState<'auth' | 'menu' | 'theme' | 'music' | 'admin' | null>(null);
+  const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | 'theme' | 'music' | 'admin' | null>(null);
   const { level, progress } = levelOf(p.xp);
   // le « + » mène aux packs de la boutique
   const openPacks = () => { onTab('shop'); setTimeout(() => document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' }), 80); };
@@ -70,7 +70,8 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
               </span>
             </span>
           </button>
-          {!session && <button className="login-chip" onClick={() => setPanel('auth')}>Se connecter</button>}
+          {!session && <button className="login-chip ghost" onClick={() => setPanel('auth')}>Se connecter</button>}
+          {!session && <button className="signup-chip" onClick={() => setPanel('signup')}>Créer un compte</button>}
         </div>
       </div>
       <nav className="tabs">
@@ -83,6 +84,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
         ))}
       </nav>
       {panel === 'auth' && createPortal(<AuthDialog onClose={() => setPanel(null)} />, document.body)}
+      {panel === 'signup' && createPortal(<AuthDialog initialMode="register" onClose={() => setPanel(null)} />, document.body)}
       {panel === 'theme' && createPortal(<ThemePicker onClose={() => setPanel(null)} />, document.body)}
       {panel === 'music' && createPortal(<MusicPanel onClose={() => setPanel(null)} />, document.body)}
       {panel === 'menu' && createPortal(<ProfileMenu onClose={() => setPanel(null)} />, document.body)}
