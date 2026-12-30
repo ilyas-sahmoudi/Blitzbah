@@ -12,8 +12,9 @@ export type ThemeId = (typeof THEMES)[number]['id'];
 
 const KEY = 'shmd.theme';
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
-// Un ancien thème (violet, mauve) ou une valeur inconnue revient au noir mat.
-let current: ThemeId = (() => { try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : 'noir'; } catch { return 'noir'; } })();
+// Thème par défaut : l'or. Un ancien thème (violet, mauve) ou une valeur inconnue revient aussi à l'or.
+export const DEFAULT_THEME: ThemeId = 'or';
+let current: ThemeId = (() => { try { const v = localStorage.getItem(KEY); return isTheme(v) ? v : DEFAULT_THEME; } catch { return DEFAULT_THEME; } })();
 const listeners = new Set<() => void>();
 const applyTheme = () => {
   document.documentElement.dataset.theme = current;
