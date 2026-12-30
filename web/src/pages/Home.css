@@ -67,3 +67,8 @@
   .guest-actions { width: 100%; }
   .guest-actions .btn { flex: 1; }
 }
+
+/* En arabe (droite à gauche), l'image de la bannière passe à gauche sur mobile */
+@media (max-width: 720px) {
+  html[dir='rtl'] .banner-art { right: auto; left: 10px; }
+}

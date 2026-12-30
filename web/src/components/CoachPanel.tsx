@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../engine/wasm';
 import { analyseGame, coachContext, lossWords, moveLabel, type Analysis, type Moment } from '../game/coach';
 import { call, useSession } from '../store/auth';
+import { getLang, t } from '../i18n';
 import './CoachPanel.css';
 
 // Le coach : analyse la partie avec le moteur (gaffes, erreurs, meilleurs coups) en messages de chat,
@@ -23,28 +24,28 @@ interface Props {
 
 function momentText(m: Moment) {
   const label = moveLabel(m.ply, m.san);
-  const better = m.bestSan ? ` Mieux : ${m.bestSan}.` : '';
+  const better = m.bestSan ? ' ' + t('Mieux : {move}.', { move: m.bestSan }) : '';
   switch (m.kind) {
-    case 'mat-rate': return `${label} — Tu avais un mat en ${m.mateIn} avec ${m.bestSan} !`;
-    case 'gaffe': return m.allowsMate ? `${label} ?? — Gaffe : ce coup laisse un mat en ${m.allowsMate} à ton adversaire.${better}`
-      : `${label} ?? — Gaffe : tu perds ${lossWords(m.loss)}.${better}`;
-    case 'erreur': return `${label} ? — Erreur : tu perds ${lossWords(m.loss)}.${better}`;
-    default: return `${label} ?! — Imprécision.${m.bestSan ? ` ${m.bestSan} était plus précis.` : ''}`;
+    case 'mat-rate': return `${label} — ` + t('Tu avais un mat en {n} avec {move} !', { n: m.mateIn ?? 1, move: m.bestSan ?? '' });
+    case 'gaffe': return `${label} ?? — ` + (m.allowsMate ? t('Gaffe : ce coup laisse un mat en {n} à ton adversaire.', { n: m.allowsMate })
+      : t('Gaffe : tu perds {what}.', { what: lossWords(m.loss) })) + better;
+    case 'erreur': return `${label} ? — ` + t('Erreur : tu perds {what}.', { what: lossWords(m.loss) }) + better;
+    default: return `${label} ?! — ` + t('Imprécision.') + (m.bestSan ? ' ' + t('{move} était plus précis.', { move: m.bestSan }) : '');
   }
 }
 
 function summary(a: Analysis) {
   const { gaffe, erreur, imprecision } = a.counts;
-  const verdict = a.accuracy >= 90 ? 'Excellente partie, bravo !' : a.accuracy >= 75 ? 'Bonne partie, quelques détails à corriger.'
-    : a.accuracy >= 55 ? 'Pas mal ! Regardons les moments clés.' : 'Partie difficile, mais on apprend beaucoup de ses erreurs.';
-  return `Précision : ${a.accuracy} %. ${gaffe} gaffe${gaffe > 1 ? 's' : ''}, ${erreur} erreur${erreur > 1 ? 's' : ''}, ${imprecision} imprécision${imprecision > 1 ? 's' : ''}. ${verdict}`;
+  const verdict = a.accuracy >= 90 ? t('Excellente partie, bravo !') : a.accuracy >= 75 ? t('Bonne partie, quelques détails à corriger.')
+    : a.accuracy >= 55 ? t('Pas mal ! Regardons les moments clés.') : t('Partie difficile, mais on apprend beaucoup de ses erreurs.');
+  return t('Précision : {acc} %. Gaffes : {g}, erreurs : {e}, imprécisions : {i}.', { acc: a.accuracy, g: gaffe, e: erreur, i: imprecision }) + ' ' + verdict;
 }
 
 export function CoachPanel({ engine, moves, san, color, finished, resultText, startSignal, onShow, onTip }: Props) {
   const session = useSession();
   const [msgs, setMsgs] = useState<Msg[]>([{ from: 'coach', text: onTip
-    ? 'Salut ! Je suis ton coach. Pendant la partie, demande-moi un indice. À la fin, j\u2019analyse tes coups avec toi.'
-    : 'Salut ! Je suis ton coach. La partie est finie : je peux analyser tes coups avec toi.' }]);
+    ? t('Salut ! Je suis ton coach. Pendant la partie, demande-moi un indice. À la fin, j\u2019analyse tes coups avec toi.')
+    : t('Salut ! Je suis ton coach. La partie est finie : je peux analyser tes coups avec toi.') }]);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [question, setQuestion] = useState('');
@@ -63,9 +64,9 @@ export function CoachPanel({ engine, moves, san, color, finished, resultText, st
       say([
         { from: 'coach', text: summary(a) },
         ...(key.length ? key.map((m) => ({ from: 'coach' as const, text: momentText(m), moment: m }))
-          : [{ from: 'coach' as const, text: 'Aucune grosse erreur dans cette partie : continue comme ça !' }]),
-        ...(key.length ? [{ from: 'coach' as const, text: 'Clique sur un moment pour le revoir sur l\u2019échiquier : la flèche montre le meilleur coup.' }] : []),
-        { from: 'coach', text: session ? 'Tu peux aussi me poser une question sur ta partie, juste en dessous.' : 'Connecte-toi pour poser tes questions au coach IA.' },
+          : [{ from: 'coach' as const, text: t('Aucune grosse erreur dans cette partie : continue comme ça !') }]),
+        ...(key.length ? [{ from: 'coach' as const, text: t('Clique sur un moment pour le revoir sur l\u2019échiquier : la flèche montre le meilleur coup.') }] : []),
+        { from: 'coach', text: session ? t('Tu peux aussi me poser une question sur ta partie, juste en dessous.') : t('Connecte-toi pour poser tes questions au coach IA.') },
       ]);
     } finally { setProgress(null); }
   };
@@ -75,10 +76,10 @@ export function CoachPanel({ engine, moves, san, color, finished, resultText, st
     if (!onTip || busy) return;
     setBusy(true);
     try {
-      const t = await onTip();
-      if (!t) return;
-      const extra = t.mate > 0 ? ' Il y a un mat à trouver !' : t.check ? ' Pense à mettre le roi en échec.' : t.capture ? ' Il y a quelque chose à prendre.' : '';
-      say({ from: 'coach', text: `💡 Regarde ton ${t.piece} en ${t.from}.${extra} (Un indice compte comme une aide.)` });
+      const tip = await onTip();
+      if (!tip) return;
+      const extra = tip.mate > 0 ? t('Il y a un mat à trouver !') : tip.check ? t('Pense à mettre le roi en échec.') : tip.capture ? t('Il y a quelque chose à prendre.') : '';
+      say({ from: 'coach', text: `💡 ${t('Regarde ton {piece} en {square}.', { piece: tip.piece, square: tip.from })}${extra ? ' ' + extra : ''} ${t('(Un indice compte comme une aide.)')}` });
     } finally { setBusy(false); }
   };
 
@@ -91,8 +92,8 @@ export function CoachPanel({ engine, moves, san, color, finished, resultText, st
     say({ from: 'me', text: q });
     setBusy(true);
     try {
-      const context = analysis ? coachContext(analysis, san, resultText, color) : `Partie en cours : ${san.join(' ')}`;
-      const r = await call<{ answer: string }>('/coach', { method: 'POST', body: JSON.stringify({ question: q, history, context, lang: document.documentElement.lang || 'fr' }) });
+      const context = analysis ? coachContext(analysis, san, resultText, color) : `Partie en cours : ${san.join(' ')}`;   // pour l'IA : reste en français
+      const r = await call<{ answer: string }>('/coach', { method: 'POST', body: JSON.stringify({ question: q, history, context, lang: getLang() }) });
       say({ from: 'coach', text: r.answer });
     } catch (err) {
       say({ from: 'coach', text: `⚠️ ${(err as Error).message}` });
@@ -102,7 +103,7 @@ export function CoachPanel({ engine, moves, san, color, finished, resultText, st
   return (
     <div className="coach panel">
       <div className="coach-head"><span className="coach-face">🎓</span><b>Coach</b>{analysis && <small>Précision {analysis.accuracy} %</small>}</div>
-      <div className="coach-chat" ref={chat}>
+      <div className="coach-chat" ref={chat} translate="no">
         {msgs.map((m, i) => (
           <div key={i} className={`coach-msg ${m.from} ${m.moment ? `moment k-${m.moment.kind}` : ''}`}
                onClick={m.moment ? () => onShow(m.moment!.ply, m.moment!.best) : undefined} role={m.moment ? 'button' : undefined}>

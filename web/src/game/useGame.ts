@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { askAI } from '../engine/ai';
 import { loadEngine, type Engine, type GameState } from '../engine/wasm';
 import { aiReward } from '../../../shared/economy';
@@ -100,7 +101,7 @@ export function useGame(setup: Setup) {
       repetition: 'La même position est revenue trois fois.',
       material: 'Il ne reste pas assez de pièces pour mater.',
     };
-    if (state.status === 'checkmate') finish('Échec et mat', `Les ${colorName(mover)} gagnent la partie.`, mover);
+    if (state.status === 'checkmate') finish('Échec et mat', t('Les {side} gagnent la partie.', { side: t(colorName(mover)) }), mover);
     else if (draws[state.status]) finish('Match nul', draws[state.status], null);
   }, [state, finished, finish]);
 
@@ -133,7 +134,7 @@ export function useGame(setup: Setup) {
         const left = Math.max(0, c[side] - dt);
         if (left === 0) {
           const winner = side === 'w' ? 'b' : 'w';
-          finish('Temps écoulé', `Les ${colorName(side)} n'ont plus de temps. Les ${colorName(winner)} gagnent.`, winner);
+          finish('Temps écoulé', t('Les {side} n\'ont plus de temps. Les {winner} gagnent.', { side: t(colorName(side)), winner: t(colorName(winner)) }), winner);
         }
         return { ...c, [side]: left };
       });
@@ -184,7 +185,7 @@ export function useGame(setup: Setup) {
     if (finished || !state) return;
     const me = setup.mode === 'ai' ? setup.color : state.turn;
     const winner = me === 'w' ? 'b' : 'w';
-    finish('Abandon', `Les ${colorName(me)} abandonnent. Les ${colorName(winner)} gagnent.`, winner);
+    finish('Abandon', t('Les {side} abandonnent. Les {winner} gagnent.', { side: t(colorName(me)), winner: t(colorName(winner)) }), winner);
   }, [finished, state, setup, finish]);
 
   // Nulle : à deux, elle est décidée devant l'écran ; l'IA accepte seulement si elle n'est pas mieux.

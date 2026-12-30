@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { t as tr } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
 import { Avatar } from '../components/Avatar';
@@ -97,7 +98,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
       const t = DEFIS[defi];
       onOnline({ code, create: true, base: t.base, inc: t.inc });
       setTimeout(() => inviteFriend(f.id, code, t.base, t.inc), 900);   // le temps que la partie existe
-      toast(`Défi envoyé à ${f.name}`, 'ok');
+      toast(tr('Défi envoyé à {name}', { name: f.name }), 'ok');
     } catch (e) { toast((e as Error).message, 'error'); }
   };
 
@@ -143,7 +144,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
                 <span className="av-wrap"><PlayerAvatar p={f} /><i className={`dot-online ${isOnline(f.id) ? 'on' : ''}`} /></span>
                 <span className="lb-name">{f.name}<small>{f.elo} Elo · {isOnline(f.id) ? 'en ligne' : 'hors ligne'}</small></span>
                 <button className="btn btn-violet" disabled={!isOnline(f.id)} onClick={() => challenge(f)}>⚔️ Défier</button>
-                <button className="icon-x" title="Retirer" onClick={() => { if (confirm(`Retirer ${f.name} de tes amis ?`)) remove(f.id); }}>✕</button>
+                <button className="icon-x" title="Retirer" onClick={() => { if (confirm(tr('Retirer {name} de tes amis ?', { name: f.name }))) remove(f.id); }}>✕</button>
               </div>
             ))}
           </div>
@@ -170,7 +171,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
 
 function playerName(name: string | null, id: string) {
   const level = botLevel(id);
-  return level === null ? name ?? 'Joueur supprimé' : `IA ${LEVELS[level]} (${BOT_ELO[level]})`;
+  return level === null ? name ?? tr('Joueur supprimé') : tr('IA {level} ({elo})', { level: tr(LEVELS[level]), elo: BOT_ELO[level] });
 }
 
 function History({ games, error }: { games: GameRow[] | null; error: string }) {

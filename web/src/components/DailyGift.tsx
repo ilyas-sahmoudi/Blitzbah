@@ -7,6 +7,7 @@ import './DailyGift.css';
 
 // Le bouton 🎁 de la barre du haut peut rouvrir la fenêtre après « Plus tard »
 const openers = new Set<() => void>();
+let dismissed = false;
 export const openDailyGift = () => openers.forEach((f) => f());
 export const useGiftAvailable = () => giftStatus(useProfile()).available;
 
@@ -14,7 +15,9 @@ export const useGiftAvailable = () => giftStatus(useProfile()).available;
 export function DailyGift() {
   const profile = useProfile();
   const st = giftStatus(profile);
-  const [closed, setClosed] = useState(false);
+  // « Plus tard » : la fenêtre ne revient pas avant la prochaine visite (ou un clic sur 🎁)
+  const [closed, setClosedState] = useState(dismissed);
+  const setClosed = (v: boolean) => { dismissed = v; setClosedState(v); };
   const [busy, setBusy] = useState(false);
   const [got, setGot] = useState<{ coins: number; gems: number } | null>(null);
   useEffect(() => { const f = () => { setGot(null); setClosed(false); }; openers.add(f); return () => { openers.delete(f); }; }, []);

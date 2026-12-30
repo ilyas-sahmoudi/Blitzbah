@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from '../i18n';
 import { toast } from '../components/Toast';
 import { getSession, wsUrl } from './auth';
 
@@ -54,9 +55,9 @@ export function connectLobby() {
       case 'unqueued': set({ queue: null }); break;
       case 'match': set({ queue: null }); matchHandlers.forEach((h) => h(m)); break;
       case 'invited': set({ invite: { from: m.from, code: m.code, base: m.base, inc: m.inc } }); break;
-      case 'invite-declined': toast(`${m.by} a refusé ton défi.`); break;
-      case 'friend-request': toast(`${m.from} veut devenir ton ami.`); friendHandlers.forEach((h) => h()); break;
-      case 'friend-accepted': toast(`${m.by} a accepté ta demande d\u2019ami !`, 'ok'); friendHandlers.forEach((h) => h()); break;
+      case 'invite-declined': toast(t('{name} a refusé ton défi.', { name: m.by })); break;
+      case 'friend-request': toast(t('{name} veut devenir ton ami.', { name: m.from })); friendHandlers.forEach((h) => h()); break;
+      case 'friend-accepted': toast(t('{name} a accepté ta demande d\u2019ami !', { name: m.by }), 'ok'); friendHandlers.forEach((h) => h()); break;
       case 'error': toast(m.error, 'error'); break;
     }
   };

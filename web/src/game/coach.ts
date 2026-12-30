@@ -1,5 +1,6 @@
 import { askAI } from '../engine/ai';
 import type { Engine } from '../engine/wasm';
+import { t } from '../i18n';
 
 // Coach : analyse une partie avec le moteur (dans le worker), coup par coup.
 // Chaque coup est comparé au meilleur coup du moteur : la différence d'évaluation dit
@@ -92,18 +93,18 @@ export function pieceAt(fen: string, square: string) {
   let col = 0;
   for (const ch of rows[rank] ?? '') {
     if (/\d/.test(ch)) col += Number(ch);
-    else { if (col === file) return NAMES[ch.toLowerCase()] ?? 'pièce'; col++; }
+    else { if (col === file) return t(NAMES[ch.toLowerCase()] ?? 'pièce'); col++; }
   }
-  return 'pièce';
+  return t('pièce');
 }
 
 // Ce que la gaffe coûte, en mots simples
 export function lossWords(loss: number) {
-  if (loss >= 800) return 'à peu près une dame';
-  if (loss >= 450) return 'à peu près une tour';
-  if (loss >= 250) return 'à peu près une pièce';
+  if (loss >= 800) return t('à peu près une dame');
+  if (loss >= 450) return t('à peu près une tour');
+  if (loss >= 250) return t('à peu près une pièce');
   const pawns = Math.max(1, Math.round(loss / 100));
-  return pawns === 1 ? 'environ un pion' : `environ ${pawns} pions`;
+  return pawns === 1 ? t('environ un pion') : t('environ {n} pions', { n: pawns });
 }
 
 export const moveLabel = (ply: number, san: string) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '…'} ${san}`;

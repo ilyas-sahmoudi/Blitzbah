@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 import { BoardView, useBoardView, ViewToggle } from '../components/BoardView';
 import { DRAW_FROM, LEVELS, useGame, type Setup } from '../game/useGame';
 import { BOT_ELO } from '../../../shared/elo';
@@ -67,7 +68,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
 
   const bottom: 'w' | 'b' = flipped ? 'b' : 'w';
   const top: 'w' | 'b' = bottom === 'w' ? 'b' : 'w';
-  const aiName = setup.bot ? `Bot ${setup.bot.name}` : `IA · ${LEVELS[setup.level]}`;
+  const aiName = setup.bot ? t('Bot {name}', { name: setup.bot.name }) : t('IA · {level}', { level: t(LEVELS[setup.level]) });
   const nameOf = (c: 'w' | 'b') =>
     setup.mode === 'ai' ? (c === setup.color ? profile.name : aiName) : c === 'w' ? 'Blancs' : 'Noirs';
   const avatarOf = (c: 'w' | 'b') => (setup.mode === 'ai' && c !== setup.color ? '🤖' : c === 'w' ? '♔' : '♚');
@@ -82,7 +83,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   };
   const askDraw = async () => {
     if (setup.mode === 'local') { setConfirmDraw(true); return; }
-    if (!(await g.offerDraw())) toast(setup.bot ? `Bot ${setup.bot.name} refuse la nulle.` : "L'IA refuse la nulle.");
+    if (!(await g.offerDraw())) toast(setup.bot ? t('{name} refuse la nulle.', { name: aiName }) : t("L'IA refuse la nulle."));
   };
 
   const card = (c: 'w' | 'b') => (
@@ -101,7 +102,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   );
 
   let status = g.state.turn === 'w' ? 'Aux Blancs de jouer' : 'Aux Noirs de jouer';
-  if (setup.mode === 'ai') status = g.isAITurn ? (setup.bot ? `Bot ${setup.bot.name} réfléchit…` : "L'IA réfléchit…") : 'À vous de jouer';
+  if (setup.mode === 'ai') status = g.isAITurn ? (setup.bot ? t('{name} réfléchit…', { name: aiName }) : t("L'IA réfléchit…")) : 'À vous de jouer';
   if (g.state.check && !g.result) status += ' — Échec !';
   if (review.past) status = 'Tu revois la partie (⏭ pour revenir)';
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 import { Avatar } from '../components/Avatar';
 import { BookReader } from '../components/Book';
 import { toast } from '../components/Toast';
@@ -127,7 +128,7 @@ function ItemCard({ item, onOpen, onRead }: { item: Item; onOpen: () => void; on
         ) : equipped ? (
           <span className="equipped-label">✓ Équipé</span>
         ) : mine ? (
-          <button className="btn btn-violet" onClick={() => { equip(item); toast(`« ${item.name} » équipé`, 'ok'); }}>Équiper</button>
+          <button className="btn btn-violet" onClick={() => { equip(item); toast(t('« {name} » équipé', { name: t(item.name) }), 'ok'); }}>Équiper</button>
         ) : (
           <button className="btn btn-gold buy" onClick={onOpen}><Price item={item} /></button>
         )}
@@ -143,7 +144,7 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   const enough = balance >= price;
   const mine = owns(p, item.id);
   const confirm = async () => {
-    if (await buy(item)) { toast(item.cat === 'book' ? `« ${item.name} » acheté : bonne lecture !` : `« ${item.name} » acheté et équipé !`, 'ok'); onClose(); }
+    if (await buy(item)) { toast(t(item.cat === 'book' ? '« {name} » acheté : bonne lecture !' : '« {name} » acheté et équipé !', { name: t(item.name) }), 'ok'); onClose(); }
   };
   return (
     <div className="overlay" onClick={onClose}>

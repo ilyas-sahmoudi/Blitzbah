@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '../i18n';
 import { changePassword } from '../store/auth';
 import { toast } from './Toast';
 
@@ -21,7 +22,7 @@ export function PasswordDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       const others = await changePassword(current, next);
-      toast(others > 0 ? `Mot de passe changé. ${others} autre${others > 1 ? 's' : ''} appareil${others > 1 ? 's' : ''} déconnecté${others > 1 ? 's' : ''}.` : 'Mot de passe changé.', 'ok');
+      toast(others > 0 ? t('Mot de passe changé. Autres appareils déconnectés : {n}.', { n: others }) : t('Mot de passe changé.'), 'ok');
       onClose();
     } catch (err) {
       setError((err as Error).message);

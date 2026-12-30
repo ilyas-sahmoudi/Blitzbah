@@ -19,6 +19,7 @@ import { Ranking } from './pages/Ranking';
 import { Shop } from './pages/Shop';
 import { BOT_ELO, BOT_NAMES, closestBotLevel } from '../../shared/elo';
 import { refreshAccount, useSession } from './store/auth';
+import { t, useLang } from './i18n';
 import { clearInvite, connectLobby, declineInvite, disconnectLobby, joinQueue, leaveQueue, onMatch, useLobby } from './store/online';
 import { itemById } from './store/shop';
 import './pages/Ranking.css';
@@ -64,7 +65,7 @@ function Searching({ onBot }: { onBot: (setup: Setup) => void }) {
             <span className="bot-face">🤖</span>
             <div>
               <b>Personne n&apos;est libre pour l&apos;instant</b>
-              <p className="muted">Joue contre <b>Bot {bot.name}</b> ({BOT_ELO[bot.level]} Elo) en attendant. C&apos;est un bot (l&apos;IA du jeu) : la partie compte comme une partie contre l&apos;IA.</p>
+              <p className="muted">{t('Joue contre {bot} ({elo} Elo) en attendant. C\'est un bot (l\'IA du jeu) : la partie compte comme une partie contre l\'IA.', { bot: t('Bot {name}', { name: bot.name }), elo: BOT_ELO[bot.level] })}</p>
             </div>
           </div>
         ) : (
@@ -82,6 +83,7 @@ function Searching({ onBot }: { onBot: (setup: Setup) => void }) {
 
 export function App() {
   const session = useSession();
+  useLang();   // changer de langue réaffiche toute la page (textes construits avec t())
   const lobby = useLobby();
   const [tab, setTab] = useState<Tab>('home');
   const [game, setGame] = useState<Current | null>(null);
@@ -141,7 +143,7 @@ export function App() {
         <div className="overlay">
           <div className="dialog panel invite-card">
             <Avatar emoji={itemById(inv.from.avatar)?.avatar ?? '♞'} frame={itemById(inv.from.frame)?.frame ?? 'none'} size={72} />
-            <h2>{inv.from.name} te défie !</h2>
+            <h2>{t('{name} te défie !', { name: inv.from.name })}</h2>
             <p className="muted">{inv.from.elo} Elo · {cadence(inv.base, inv.inc)} · partie amicale</p>
             <div className="dialog-buttons">
               <button className="btn" onClick={declineInvite}>Refuser</button>

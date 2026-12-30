@@ -6,6 +6,8 @@ import { AdminPanel } from './AdminPanel';
 import { AuthDialog, ProfileMenu } from './AuthDialog';
 import { MusicPanel } from './MusicPlayer';
 import { ThemePicker } from './ThemePicker';
+import { LangPicker } from './LangPicker';
+import { LANGS, useLang } from '../i18n';
 import { useMusic } from '../game/musicEngine';
 import { useClaimable } from '../store/missions';
 import { openDailyGift, useGiftAvailable } from './DailyGift';
@@ -30,7 +32,8 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const gift = useGiftAvailable();
   const session = useSession();
   const music = useMusic();
-  const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | 'theme' | 'music' | 'admin' | null>(null);
+  const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | 'theme' | 'music' | 'admin' | 'lang' | null>(null);
+  const lang = useLang();
   const { level, progress } = levelOf(p.xp);
   // le « + » mène aux packs de la boutique
   const openPacks = () => { onTab('shop'); setTimeout(() => document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' }), 80); };
@@ -59,6 +62,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           </button>
           <button className={`icon-btn ${music.status === 'playing' ? 'sound-on' : ''}`} title="Musique" onClick={() => setPanel('music')}>🎵</button>
           <button className="icon-btn" title="Thème" onClick={() => setPanel('theme')}>🎨</button>
+          <button className="icon-btn lang-btn" title="Langue" onClick={() => setPanel('lang')} translate="no">🌐<span>{LANGS.find((l) => l.id === lang)?.short}</span></button>
           {session?.user.admin && <button className="icon-btn" title="Admin : qui est connecté" onClick={() => setPanel('admin')}>🛡️</button>}
           <button className="player" title={session ? 'Mon compte' : 'Se connecter'} onClick={() => setPanel(session ? 'menu' : 'auth')}>
             <Avatar emoji={look.avatar} frame={look.frame} size={38} />
@@ -86,6 +90,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
       {panel === 'auth' && createPortal(<AuthDialog onClose={() => setPanel(null)} />, document.body)}
       {panel === 'signup' && createPortal(<AuthDialog initialMode="register" onClose={() => setPanel(null)} />, document.body)}
       {panel === 'theme' && createPortal(<ThemePicker onClose={() => setPanel(null)} />, document.body)}
+      {panel === 'lang' && createPortal(<LangPicker onClose={() => setPanel(null)} />, document.body)}
       {panel === 'music' && createPortal(<MusicPanel onClose={() => setPanel(null)} />, document.body)}
       {panel === 'menu' && createPortal(<ProfileMenu onClose={() => setPanel(null)} />, document.body)}
       {panel === 'admin' && createPortal(<AdminPanel onClose={() => setPanel(null)} />, document.body)}

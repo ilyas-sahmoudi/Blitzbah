@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
 import { useSession } from '../store/auth';
@@ -39,7 +40,8 @@ export function Home({ play, resume, openTab }: HomeActions) {
     next
       ? { key: 'mission', kicker: `Mission du jour · ${done} / ${daily.length}`, title: next.text, text: next.done ? 'Mission réussie : ta récompense t\u2019attend.' : `Récompense : ${reward(next)}. Les missions changent chaque jour à minuit.`, action: next.done ? 'Réclamer' : 'Voir les missions', art: '🎯', onClick: () => openTab('missions') }
       : { key: 'mission', kicker: 'Missions du jour', title: 'Toutes les missions sont faites !', text: 'Reviens demain pour de nouvelles missions.', action: 'Jouer une partie', art: '🏆', onClick: play },
-    ...(promo ? [{ key: 'shop', kicker: 'Promo en boutique', title: `${promo.cat === 'board' ? 'Plateau' : 'Objet'} « ${promo.name} »`, text: `${promo.desc} Prix : ${money(promo.price, promo.currency)} au lieu de ${money(promo.oldPrice!, promo.currency)}.`, action: 'Voir la boutique', art: '💠', onClick: () => openTab('shop') }] : []),
+    ...(promo ? [{ key: 'shop', kicker: 'Promo en boutique', title: t(promo.cat === 'board' ? 'Plateau « {name} »' : 'Objet « {name} »', { name: t(promo.name) }),
+      text: t('{desc} Prix : {price} au lieu de {old}.', { desc: t(promo.desc), price: money(promo.price, promo.currency), old: money(promo.oldPrice!, promo.currency) }), action: 'Voir la boutique', art: '💠', onClick: () => openTab('shop') }] : []),
     { key: 'puzzle', kicker: 'Puzzle du jour', title: 'Trouve le mat du jour !', text: `Un nouveau puzzle chaque jour, avec ${reward(DAILY_PUZZLE)} à la clé.`, action: 'Résoudre', art: '🧩', onClick: () => openTab('puzzles') },
   ];
   const [index, setIndex] = useState(0);

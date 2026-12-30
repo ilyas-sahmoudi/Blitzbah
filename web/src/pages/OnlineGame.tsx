@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { Avatar, VictoryEffect } from '../components/Avatar';
 import { BoardView, useBoardView, ViewToggle } from '../components/BoardView';
 import { MoveList, useReview, Versus } from '../components/MoveList';
@@ -125,7 +126,7 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
   const r = g.result;
   const myDelta = r?.delta && you ? r.delta[you] : 0;
   const win = r && you ? (r.winner === null ? null : r.winner === you) : null;
-  const title = !r ? '' : r.aborted ? 'Partie annulée' : r.winner === null ? 'Match nul' : !you ? `Les ${r.winner === 'w' ? 'Blancs' : 'Noirs'} gagnent` : win ? 'Victoire !' : 'Défaite';
+  const title = !r ? '' : r.aborted ? 'Partie annulée' : r.winner === null ? 'Match nul' : !you ? t('Les {side} gagnent', { side: t(r.winner === 'w' ? 'Blancs' : 'Noirs') }) : win ? 'Victoire !' : 'Défaite';
 
   const submitChat = (e: React.FormEvent) => {
     e.preventDefault();

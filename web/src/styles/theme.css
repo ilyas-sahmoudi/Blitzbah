@@ -234,3 +234,16 @@ html[data-theme='bleu'] .evalbar span { color: #06123d; }
 .missions .btn-gold.ready { position: relative; }
 .missions .btn-gold.ready::after { content: ""; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%;
   background: var(--red); box-shadow: 0 0 0 2px var(--bg-0); animation: dot-pulse 1.6s ease-in-out infinite; }
+
+/* Langue */
+.lang-btn { position: relative; }
+.lang-btn span { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 0 4px; border-radius: 6px; font-size: 9px; font-weight: 800;
+  line-height: 14px; color: #2a1700; background: var(--gold); white-space: nowrap; }
+.langs { display: flex; flex-direction: column; gap: 6px; }
+.langs .theme-chip { justify-content: flex-start; }
+.lang-flag { width: auto !important; height: auto !important; background: none !important; font-size: 18px; }
+
+/* Darija : la page se lit de droite à gauche, mais l'échiquier, les coups et les chiffres restent de gauche à droite */
+[dir='rtl'] body { font-family: 'Inter', 'Segoe UI', 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif; }
+[dir='rtl'] .board, [dir='rtl'] .board-area, [dir='rtl'] .evalbar, [dir='rtl'] .moves, [dir='rtl'] .move-list,
+[dir='rtl'] .clock, [dir='rtl'] .currency b, [dir='rtl'] .lb-elo, [dir='rtl'] .elapsed { direction: ltr; }
