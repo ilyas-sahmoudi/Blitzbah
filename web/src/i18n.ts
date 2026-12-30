@@ -42,7 +42,14 @@ function keyOf(text: string): { key: string; nums: string[] } {
   const key = text.replace(/\s+/g, ' ').trim().replace(/\d+(?:[.,\u202f\u00a0 ]\d{3})*(?:[.,]\d+)?/g, (n) => `{${nums.push(n) - 1}}`);
   return { key, nums };
 }
-const fill = (s: string, nums: string[]) => s.replace(/\{(\d+)\}/g, (_, i) => nums[Number(i)] ?? '');
+// Nombres remis dans la traduction. « 2 000 » écrit avec une espace normale se lirait « 000 2 »
+// en arabe (de droite à gauche) : on y met une espace fine insécable, qui garde le nombre d'un bloc.
+// En anglais, les milliers s'écrivent avec une virgule : « 2,000 ».
+function fixNumber(n: string): string {
+  const sep = lang === 'ar' ? '\u202f' : lang === 'en' ? ',' : null;
+  return sep ? n.replace(/(\d)[\u202f\u00a0 ](?=\d{3}(?!\d))/g, `$1${sep}`) : n;
+}
+const fill = (s: string, nums: string[]) => s.replace(/\{(\d+)\}/g, (_, i) => fixNumber(nums[Number(i)] ?? ''));
 
 // Traduction d'un texte affiché ; null s'il n'y a rien à traduire
 function translateText(text: string): string | null {
