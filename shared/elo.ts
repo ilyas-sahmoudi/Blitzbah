@@ -15,6 +15,15 @@ export const MIN_ELO = 100;
 export const AI_LEVELS = ['Débutant', 'Novice', 'Facile', 'Moyen', 'Confirmé', 'Difficile', 'Expert'];
 export const BOT_ELO = [250, 400, 600, 800, 1000, 1250, 1600];
 export const botId = (level: number) => `ia:${level}`;
+
+// Bots de la « Partie rapide » : quand personne n'est libre, on propose un bot, toujours présenté comme un bot.
+export const BOT_NAMES = ['Toubkal', 'Atlas', 'Argan', 'Zellige', 'Sahara', 'Ifrane', 'Cèdre', 'Saphir', 'Faucon', 'Medina', 'Orion', 'Nova'];
+// Niveau de l'IA dont l'Elo est le plus proche de celui du joueur
+export function closestBotLevel(elo: number) {
+  let best = 0;
+  BOT_ELO.forEach((e, i) => { if (Math.abs(e - elo) < Math.abs(BOT_ELO[best] - elo)) best = i; });
+  return best;
+}
 // Anciennes parties (4 niveaux) : « bot:0 » à « bot:3 » = Facile, Moyen, Difficile, Expert
 const OLD_BOT_LEVEL = [2, 3, 5, 6];
 export function botLevel(id: string) {

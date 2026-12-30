@@ -64,8 +64,9 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
 
   const bottom: 'w' | 'b' = flipped ? 'b' : 'w';
   const top: 'w' | 'b' = bottom === 'w' ? 'b' : 'w';
+  const aiName = setup.bot ? `Bot ${setup.bot.name}` : `IA · ${LEVELS[setup.level]}`;
   const nameOf = (c: 'w' | 'b') =>
-    setup.mode === 'ai' ? (c === setup.color ? profile.name : `IA · ${LEVELS[setup.level]}`) : c === 'w' ? 'Blancs' : 'Noirs';
+    setup.mode === 'ai' ? (c === setup.color ? profile.name : aiName) : c === 'w' ? 'Blancs' : 'Noirs';
   const avatarOf = (c: 'w' | 'b') => (setup.mode === 'ai' && c !== setup.color ? '🤖' : c === 'w' ? '♔' : '♚');
   const eloOf = (c: 'w' | 'b') => (setup.mode !== 'ai' ? null : c !== setup.color ? BOT_ELO[setup.level] : session?.user.elo ?? null);
   const running = (c: 'w' | 'b') => !g.result && g.moves.length > 0 && g.state!.turn === c;
@@ -77,7 +78,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   };
   const askDraw = async () => {
     if (setup.mode === 'local') { setConfirmDraw(true); return; }
-    if (!(await g.offerDraw())) toast("L'IA refuse la nulle.");
+    if (!(await g.offerDraw())) toast(setup.bot ? `Bot ${setup.bot.name} refuse la nulle.` : "L'IA refuse la nulle.");
   };
 
   const card = (c: 'w' | 'b') => (
@@ -96,7 +97,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   );
 
   let status = g.state.turn === 'w' ? 'Aux Blancs de jouer' : 'Aux Noirs de jouer';
-  if (setup.mode === 'ai') status = g.isAITurn ? "L'IA réfléchit…" : 'À vous de jouer';
+  if (setup.mode === 'ai') status = g.isAITurn ? (setup.bot ? `Bot ${setup.bot.name} réfléchit…` : "L'IA réfléchit…") : 'À vous de jouer';
   if (g.state.check && !g.result) status += ' — Échec !';
   if (review.past) status = 'Tu revois la partie (⏭ pour revenir)';
 
@@ -113,7 +114,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
 
       <aside className="game-side">
         <div className="status panel">{status}</div>
-        {setup.mode === 'ai' && <Versus left={profile.name} right="IA" score={score} />}
+        {setup.mode === 'ai' && <Versus left={profile.name} right={setup.bot ? `🤖 ${setup.bot.name}` : 'IA'} score={score} />}
         <MoveList san={g.state.san} at={review.at} go={review.go} />
         <div className="actions">
           <button className="btn" onClick={g.undo} disabled={g.moves.length === 0 || !!g.result}>↶ Annuler</button>

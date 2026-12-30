@@ -15,6 +15,7 @@ export interface Setup {
   color: 'w' | 'b';       // couleur du joueur contre l'IA
   base: number;           // secondes, 0 = sans limite
   inc: number;
+  bot?: { name: string };  // bot de la « Partie rapide » (une partie contre l'IA, avec un nom)
 }
 
 export interface Result {

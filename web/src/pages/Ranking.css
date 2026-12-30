@@ -69,3 +69,10 @@
   .lb-row { gap: 8px; padding: 8px 6px; }
   .lb-row .btn { padding: 7px 9px; font-size: 13px; }
 }
+
+/* Partie rapide : proposition d'un bot quand personne n'est libre */
+.bot-offer { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); max-width: 380px; }
+.bot-offer .bot-face { font-size: 30px; line-height: 1; }
+.bot-offer p { margin: 4px 0 0; font-size: 14px; }
+.searching .dialog-buttons { flex-wrap: wrap; justify-content: center; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './components/Avatar';
 import { DailyGift } from './components/DailyGift';
 import { LevelDialog } from './components/LevelPicker';
@@ -17,6 +17,7 @@ import { OnlineGame } from './pages/OnlineGame';
 import { PlaySetup } from './pages/PlaySetup';
 import { Ranking } from './pages/Ranking';
 import { Shop } from './pages/Shop';
+import { BOT_ELO, BOT_NAMES, closestBotLevel } from '../../shared/elo';
 import { refreshAccount, useSession } from './store/auth';
 import { clearInvite, connectLobby, declineInvite, disconnectLobby, joinQueue, leaveQueue, onMatch, useLobby } from './store/online';
 import { itemById } from './store/shop';
@@ -28,12 +29,29 @@ const cadence = (base: number, inc: number) => `${base / 60}${inc ? ` + ${inc}` 
 // Revanche : mêmes réglages, couleurs échangées contre l'IA.
 const rematchOf = (s: Setup): Setup => (s.mode === 'ai' ? { ...s, color: s.color === 'w' ? 'b' : 'w' } : s);
 
-function Searching() {
+// Après ce délai sans adversaire, on propose un bot (toujours présenté comme un bot).
+const BOT_AFTER = 20;
+
+function Searching({ onBot }: { onBot: (setup: Setup) => void }) {
   const lobby = useLobby();
+  const session = useSession();
   const [, tick] = useState(0);
+  const [keepLooking, setKeepLooking] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(id); }, []);
+  const since = lobby.queue?.since ?? 0;
+  // un bot par recherche : nom au hasard, niveau proche de l'Elo du joueur
+  const bot = useMemo(() => {
+    const level = closestBotLevel(session?.user.elo ?? 800);
+    return { level, name: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] };
+  }, [since, session?.user.elo]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!lobby.queue) return null;
   const s = Math.floor((Date.now() - lobby.queue.since) / 1000);
+  const offer = s >= BOT_AFTER + keepLooking;
+  const playBot = () => {
+    const { base, inc } = lobby.queue!;
+    leaveQueue();
+    onBot({ mode: 'ai', level: bot.level, color: Math.random() < 0.5 ? 'w' : 'b', base, inc, bot: { name: bot.name } });
+  };
   return (
     <div className="overlay">
       <div className="dialog panel searching">
@@ -41,7 +59,22 @@ function Searching() {
         <h2>Recherche d&apos;un adversaire</h2>
         <p className="muted">Partie classée · {cadence(lobby.queue.base, lobby.queue.inc)}</p>
         <span className="elapsed">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>
-        <button className="btn" onClick={leaveQueue}>Annuler</button>
+        {offer ? (
+          <div className="bot-offer">
+            <span className="bot-face">🤖</span>
+            <div>
+              <b>Personne n&apos;est libre pour l&apos;instant</b>
+              <p className="muted">Joue contre <b>Bot {bot.name}</b> ({BOT_ELO[bot.level]} Elo) en attendant. C&apos;est un bot (l&apos;IA du jeu) : la partie compte comme une partie contre l&apos;IA.</p>
+            </div>
+          </div>
+        ) : (
+          <small className="muted">Si personne n&apos;est trouvé dans {BOT_AFTER} s, on te proposera un bot.</small>
+        )}
+        <div className="dialog-buttons">
+          {offer && <button className="btn btn-gold" onClick={playBot}>Jouer contre le bot</button>}
+          {offer && <button className="btn" onClick={() => setKeepLooking(s - BOT_AFTER + 30)}>Continuer à chercher</button>}
+          <button className="btn" onClick={leaveQueue}>Annuler</button>
+        </div>
       </div>
     </div>
   );
@@ -101,7 +134,7 @@ export function App() {
         <PlaySetup initialMode={choosing} onStart={startAI} onOnline={startOnline} onClose={() => setChoosing(false)}
                    onQuick={(base, inc) => { setChoosing(false); joinQueue(base, inc); }} />
       )}
-      <Searching />
+      <Searching onBot={startAI} />
       {accountReady && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {session?.user.needLevel && !levelLater && !inGame && !choosing && !lobby.queue && <LevelDialog onClose={() => setLevelLater(true)} />}
       {inv && (
