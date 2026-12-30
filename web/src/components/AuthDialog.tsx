@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID, login, loginWithGoogle, logout, register, rename, useSession } from '../store/auth';
 import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
-import { LevelPicker } from './LevelPicker';
 import { PasswordDialog } from './PasswordDialog';
 import { AdminPanel } from './AdminPanel';
 import { NameHint, useNameCheck } from './NameCheck';
+import { useProfile } from '../store/profile';
 import { ProfileDialog } from './ProfileDialog';
 import { toast } from './Toast';
 import './AuthDialog.css';
@@ -55,7 +55,6 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [level, setLevel] = useState<number | null>(null);
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -68,11 +67,10 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
     e.preventDefault();
     setError('');
     if (mode === 'register' && password.length < 8) { setError('Le mot de passe doit faire au moins 8 caractères.'); return; }
-    if (mode === 'register' && level === null) { setError('Choisis ton niveau.'); return; }
     if (nameState.status === 'bad' && mode === 'register') { setError(nameState.error); return; }
     setBusy(true);
     try {
-      if (mode === 'register') await register(email, name, password, level!);
+      if (mode === 'register') await register(email, name, password);
       else await login(email, password);
       done();
     } catch (err) {
@@ -113,12 +111,7 @@ export function AuthDialog({ onClose, initialMode = 'login' }: { onClose: () => 
           </span>
         </label>
         {mode === 'register' && <small className="muted">8 caractères minimum. Tes jetons et tes achats d&apos;invité sont gardés, et tu reçois <b>2 000 🪙 + 200 💎</b> en bonus de bienvenue.</small>}
-        {mode === 'register' && (
-          <div className="auth-level">
-            <b>Ton niveau <small className="muted">(ton Elo de départ)</small></b>
-            <LevelPicker value={level} onChange={setLevel} />
-          </div>
-        )}
+        {mode === 'register' && <small className="muted">Tout le monde commence à 800 Elo : ta première partie classée te place au bon niveau.</small>}
         {error && <p className="auth-error">{error}</p>}
 
         <button className="btn btn-gold auth-submit" disabled={busy || nameBad}>
@@ -141,6 +134,7 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState(false);
   const [admin, setAdmin] = useState(false);
   const renameState = useNameCheck(editing ? name : '', session?.user.name);
+  const profileBeaten = useProfile().beaten?.length;
   if (!session) return null;
   if (admin) return <AdminPanel onClose={onClose} />;
   if (details) return <ProfileDialog onClose={onClose} />;
@@ -168,6 +162,11 @@ export function ProfileMenu({ onClose }: { onClose: () => void }) {
               <b>{session.user.name} <button className="pm-pen" onClick={() => setEditing(true)} aria-label="Modifier le pseudo">✎</button></b>
             )}
             <small className="muted">{session.user.email ?? 'Compte Google'}</small>
+            <span className="pm-badges">
+              <span title="Elo contre l'IA">🤖 {session.user.aiElo ?? 800}</span>
+              <span title="Elo en ligne">🌐 {session.user.elo}</span>
+              <span title="Défi des 7 IA" className={(profileBeaten ?? 0) === 7 ? 'full' : ''}>🏅 {profileBeaten ?? 0}/7</span>
+            </span>
           </div>
         </div>
         {error && <p className="auth-error">{error}</p>}

@@ -1,4 +1,6 @@
 import { toast } from '../components/Toast';
+import { AI_COINS, AI_LEVEL_COUNT } from '../../../shared/economy';
+import { AI_LEVELS, BOT_ELO } from '../../../shared/elo';
 import { claim, useMissions } from '../store/missions';
 import { levelOf, useProfile } from '../store/profile';
 import './Puzzles.css';
@@ -14,7 +16,7 @@ function untilReset(weekly: boolean) {
   return h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : `${h} h`;
 }
 
-export function Missions() {
+export function Missions({ onPlayLevel }: { onPlayLevel: (level: number) => void }) {
   const p = useProfile();
   const m = useMissions();
   const { level, progress } = levelOf(p.xp);
@@ -45,6 +47,25 @@ export function Missions() {
           <small className="muted">{p.xp} XP au total · gagne de l&apos;XP en jouant, en résolvant des puzzles et avec les missions</small>
         </div>
       </div>
+      <section className="ai-challenge">
+        <h3>🏅 Défi des 7 IA <span className={`badge-count ${(p.beaten?.length ?? 0) === AI_LEVEL_COUNT ? 'full' : ''}`}>{p.beaten?.length ?? 0}/{AI_LEVEL_COUNT}</span></h3>
+        <div className="panel challenge-panel">
+          <p className="muted">Bats chaque niveau de l&apos;IA, sans conseil ni coup annulé : à 4/7 et à 7/7, tu gagnes un trophée et des gemmes. Ici tu choisis le niveau ; la partie compte quand même pour ton Elo IA.</p>
+          <div className="challenge-grid">
+            {AI_LEVELS.map((name, i) => {
+              const done = p.beaten?.includes(i);
+              return (
+                <button key={name} className={`challenge-level ${done ? 'done' : ''}`} onClick={() => onPlayLevel(i)}>
+                  <span className="cl-medal">{done ? '🏅' : i + 1}</span>
+                  <b>{name}</b>
+                  <small>{BOT_ELO[i]} Elo · +{AI_COINS[i]} 🪙</small>
+                  <span className="cl-action">{done ? 'Battue ✓ · rejouer' : 'Jouer'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
       <section>
         <h3>Missions du jour <span>nouvelles dans {untilReset(false)}</span></h3>
         <div className="panel">{m.daily.map(row)}</div>

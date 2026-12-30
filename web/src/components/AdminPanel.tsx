@@ -7,7 +7,7 @@ import './AdminPanel.css';
 // Page Admin (créateur du jeu seulement) : qui est en ligne, qui s'est connecté, tous les comptes.
 interface AdminPlayer {
   id: string; name: string; email: string | null; google: boolean; created_at: number; last_seen: number | null;
-  elo: number; games: number; avatar: string; online: boolean; onlineSince: number | null;
+  elo: number; ai_elo: number; games: number; avatar: string; online: boolean; onlineSince: number | null;
 }
 interface AdminData {
   now: number;
@@ -75,7 +75,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
                   {online.map((p) => (
                     <li key={p.id}>
                       <span className="av-wrap"><Avatar emoji={face(p.avatar)} frame="none" size={36} /><i className="dot-online on" /></span>
-                      <span className="admin-who"><b>{p.name}</b><small className="muted">{p.elo} Elo · {p.games} parties</small></span>
+                      <span className="admin-who"><b>{p.name}</b><small className="muted">IA {p.ai_elo} · En ligne {p.elo} · {p.games} parties</small></span>
                       <small className="admin-time">{p.onlineSince ? `depuis ${ago(p.onlineSince, now).replace('il y a ', '')}` : 'actif'}</small>
                     </li>
                   ))}
@@ -100,7 +100,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
             {tab === 'players' && (
               <div className="admin-table-wrap">
                 <table className="admin-table">
-                  <thead><tr><th>Joueur</th><th>Email</th><th>Inscrit</th><th>Dernière activité</th><th>Parties</th><th>Elo</th></tr></thead>
+                  <thead><tr><th>Joueur</th><th>Email</th><th>Inscrit</th><th>Dernière activité</th><th>Parties</th><th>Elo IA</th><th>Elo en ligne</th></tr></thead>
                   <tbody>
                     {data.players.map((p) => (
                       <tr key={p.id}>
@@ -109,6 +109,7 @@ export function AdminPanel({ onClose }: { onClose: () => void }) {
                         <td>{new Date(p.created_at).toLocaleDateString('fr-FR')}</td>
                         <td>{p.online ? <b className="admin-on">en ligne</b> : ago(p.last_seen, now)}</td>
                         <td>{p.games}</td>
+                        <td>{p.ai_elo}</td>
                         <td>{p.elo}</td>
                       </tr>
                     ))}

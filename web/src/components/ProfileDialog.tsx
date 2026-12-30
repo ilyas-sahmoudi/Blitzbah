@@ -23,7 +23,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
       <form className="dialog panel auth-dialog profile-form" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <h2>Mon profil</h2>
         <div className="pf-stats">
-          <span><b>{u.elo}</b> Elo</span><span><b>{u.games}</b> parties</span><span><b>{u.wins}</b> victoires</span>
+          <span><b>{u.aiElo ?? 800}</b> Elo IA</span><span><b>{u.elo}</b> Elo en ligne</span>
+          <span><b>{(u.aiGames ?? 0) + u.games}</b> parties</span><span><b>{(u.aiWins ?? 0) + u.wins}</b> victoires</span>
         </div>
         <p className="muted pf-note">Tout est facultatif. Seuls ton pseudo, ton avatar et tes statistiques sont visibles par les autres joueurs.</p>
         <div className="pf-grid">

@@ -1,7 +1,7 @@
 // API des comptes SHMD Chess : inscription, connexion (email ou Google) et sauvegarde du profil.
 import { apply, newWallet, sanitizeGuest, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS } from '../../shared/catalog';
-import { AI_LEVELS, BOT_ELO, botId, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
+import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
 import puzzlesData from '../../web/public/puzzles.json';
 import { engine } from './engine';
 import { Lobby, newCode } from './lobby';
@@ -167,16 +167,21 @@ async function renewSession(env: Env, req: Request, me: Awaited<ReturnType<typeo
 
 async function account(env: Env, userId: string) {
   const user = await env.DB.prepare(
-    'SELECT id, email, name, google_sub, pass_hash, elo, level, rated_games, games, wins, draws, losses, first_name, gender, birthday, country, city, phone, contact_ok, bio FROM users WHERE id = ?',
+    `SELECT id, email, name, google_sub, pass_hash, elo, level, rated_games, games, wins, draws, losses,
+            ai_elo, ai_rated_games, ai_games, ai_wins, ai_draws, ai_losses,
+            first_name, gender, birthday, country, city, phone, contact_ok, bio FROM users WHERE id = ?`,
   ).bind(userId).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null;
-      elo: number; level: number | null; rated_games: number; games: number; wins: number; draws: number; losses: number; first_name: string | null; gender: string | null;
+      elo: number; level: number | null; rated_games: number; games: number; wins: number; draws: number; losses: number;
+      ai_elo: number; ai_rated_games: number; ai_games: number; ai_wins: number; ai_draws: number; ai_losses: number; first_name: string | null; gender: string | null;
       birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
   const welcome = await grantWelcome(env, userId);
   const prof = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
   return {
     ...(welcome ? { welcome: WELCOME_BONUS } : {}),
     user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash, admin: isAdmin(env, user!),
-      elo: user!.elo, ratedGames: user!.rated_games, needLevel: user!.level === null && user!.rated_games === 0, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
+      // en ligne : elo, ratedGames, games… ; contre l'IA : ai*. Plus de niveau à choisir : la 1re partie place le joueur.
+      elo: user!.elo, ratedGames: user!.rated_games, needLevel: false, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
+      aiElo: user!.ai_elo, aiRatedGames: user!.ai_rated_games, aiGames: user!.ai_games, aiWins: user!.ai_wins, aiDraws: user!.ai_draws, aiLosses: user!.ai_losses,
       details: { firstName: user!.first_name ?? '', gender: user!.gender ?? '', birthday: user!.birthday ?? '', country: user!.country ?? '',
         city: user!.city ?? '', phone: user!.phone ?? '', contactOk: !!user!.contact_ok, bio: user!.bio ?? '' } },
     profile: prof ? await adminify(env, userId, { ...newWallet(), ...JSON.parse(prof.data) }) : null,
@@ -249,7 +254,6 @@ async function register(env: Env, req: Request) {
   const name = cleanName(b.name);
   const password = cleanPassword(b.password);
   const terms = cleanTerms(b.terms);
-  const level = cleanLevel(b.level);
   const profile = JSON.stringify(sanitizeGuest(b.profile as Partial<Wallet>));
   if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(email).first())
     throw new HttpError(409, 'Un compte existe déjà avec cet email.');
@@ -257,7 +261,7 @@ async function register(env: Env, req: Request) {
   const id = crypto.randomUUID();
   const salt = randomHex(16);
   await env.DB.prepare('INSERT INTO users (id, email, name, pass_hash, pass_salt, created_at, terms_version, terms_at, elo, level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), level ?? DEFAULT_ELO, level).run()
+    .bind(id, email, name, await hashPassword(password, salt), salt, Date.now(), terms, Date.now(), DEFAULT_ELO, null).run()
     .catch((e) => { throw isNameClash(e) ? new HttpError(409, 'Ce pseudo est déjà pris.') : e; });
   await saveProfile(env, id, profile);       // la progression d'invité suit le joueur (plafonnée)
   return signedIn(env, req, id, 'register');
@@ -341,8 +345,8 @@ async function google(env: Env, req: Request) {
     const blocked = (n: string) => { try { cleanName(n); return false; } catch { return true; } };
     if (blocked(name)) name = 'Joueur' + Math.floor(1000 + Math.random() * 9000);
     while (await nameTaken(env, name)) name = name.slice(0, 15) + Math.floor(Math.random() * 10000);
-    await env.DB.prepare('INSERT INTO users (id, email, name, google_sub, created_at, terms_version, terms_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, email, name, info.sub, Date.now(), cleanTerms(b.terms), Date.now()).run();
+    await env.DB.prepare('INSERT INTO users (id, email, name, google_sub, created_at, terms_version, terms_at, elo, ai_elo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, email, name, info.sub, Date.now(), cleanTerms(b.terms), Date.now(), DEFAULT_ELO, DEFAULT_ELO).run();
     await saveProfile(env, id, JSON.stringify(sanitizeGuest(b.profile as Partial<Wallet>)));
     user = { id };
     return signedIn(env, req, id, 'register');
@@ -412,6 +416,9 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
       else if (state.status !== 'ongoing') win = null;
       action = { type, mode: ai ? 'ai' : 'local', level: Math.min(AI_LEVELS.length - 1, Math.max(0, Number(b.level) || 0)),
         win: ai ? win : null, helped: !!b.helped, moves: Math.ceil(line.length / 2) };
+      // la même partie (mêmes coups) déjà enregistrée : pas de badge du Défi des 7 IA
+      if (ai && win === true && await env.DB.prepare('SELECT 1 FROM games WHERE (white_id = ? OR black_id = ?) AND moves = ?')
+        .bind(userId, userId, line.join(' ')).first()) action = { ...action, dup: true };
       if (ai) {
         // L'IA à court de temps : le serveur ne peut pas le vérifier, la partie est gardée sans Elo.
         const unproven = state.status === 'ongoing' && b.win === true;
@@ -455,7 +462,8 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
 interface BotGame { level: number; color: 'w' | 'b'; win: boolean | null; line: string[]; rated: boolean; reason: string; base: number; inc: number }
 async function saveBotGame(env: Env, userId: string, g: BotGame) {
   const moves = g.line.join(' ');
-  const me = (await env.DB.prepare('SELECT elo, rated_games FROM users WHERE id = ?').bind(userId).first<{ elo: number; rated_games: number }>())!;
+  // classement IA, séparé du classement en ligne
+  const me = (await env.DB.prepare('SELECT ai_elo AS elo, ai_rated_games AS rated_games FROM users WHERE id = ?').bind(userId).first<{ elo: number; rated_games: number }>())!;
   let rated = g.rated;
   // la même partie renvoyée une deuxième fois ne rapporte rien
   if (rated && g.win !== false && await env.DB.prepare('SELECT 1 FROM games WHERE (white_id = ? OR black_id = ?) AND moves = ?')
@@ -467,7 +475,7 @@ async function saveBotGame(env: Env, userId: string, g: BotGame) {
   const col = g.win === null ? 'draws' : g.win ? 'wins' : 'losses';
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare(`UPDATE users SET elo = ?, rated_games = rated_games + ?, games = games + 1, ${col} = ${col} + 1 WHERE id = ?`)
+    env.DB.prepare(`UPDATE users SET ai_elo = ?, ai_rated_games = ai_rated_games + ?, ai_games = ai_games + 1, ai_${col} = ai_${col} + 1 WHERE id = ?`)
       .bind(elo, rated ? 1 : 0, userId),
     env.DB.prepare('INSERT INTO games (id, white_id, black_id, result, reason, moves, rated, base, inc, white_delta, black_delta, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(crypto.randomUUID(), white ? userId : botId(g.level), white ? botId(g.level) : userId, result, g.reason, moves,
@@ -500,24 +508,29 @@ async function playerOf(env: Env, userId: string): Promise<Player> {
     "SELECT u.id, u.name, u.elo, json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?",
   ).bind(userId).first<{ id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
   return { id: row!.id, name: row!.name, elo: row!.elo,
-    avatar: cosmeticId(row!.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(row!.frame, 'frame-') || 'frame-aucun' };
+    avatar: cosmeticId(row!.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(row!.frame, 'frame-') || 'frame-aucun' };
 }
 
-async function leaderboard(env: Env, me: string | null) {
+// Deux classements : 'online' (elo, rated_games, games, wins) et 'ai' (mêmes colonnes préfixées ai_)
+async function leaderboard(env: Env, me: string | null, mode: 'ai' | 'online') {
+  const c = mode === 'ai' ? 'ai_' : '';
   const top = await env.DB.prepare(
-    "SELECT u.id, u.name, u.elo, u.rated_games, u.games, u.wins, json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.rated_games > 0 ORDER BY u.elo DESC, u.rated_games DESC LIMIT 50",
-  ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null }>();
-  const rows = top.results.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, elo: r.elo, games: r.games, wins: r.wins,
-    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
+    `SELECT u.id, u.name, u.${c}elo AS elo, u.${c}rated_games AS rated_games, u.${c}games AS games, u.${c}wins AS wins,
+            json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame,
+            COALESCE(json_array_length(json_extract(p.data, '$.beaten')), 0) AS badge
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.${c}rated_games > 0 ORDER BY u.${c}elo DESC, u.${c}rated_games DESC LIMIT 50`,
+  ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null; badge: number }>();
+  const rows = top.results.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, elo: r.elo, games: r.games, wins: r.wins, badge: Math.min(7, r.badge || 0),
+    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
   let mine = null;
   if (me) {
-    const u = await env.DB.prepare('SELECT elo, rated_games AS games FROM users WHERE id = ?').bind(me).first<{ elo: number; games: number }>();
+    const u = await env.DB.prepare(`SELECT ${c}elo AS elo, ${c}rated_games AS games FROM users WHERE id = ?`).bind(me).first<{ elo: number; games: number }>();
     if (u && u.games > 0) {
-      const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE rated_games > 0 AND elo > ?').bind(u.elo).first<{ n: number }>())!;
+      const { n } = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${c}rated_games > 0 AND ${c}elo > ?`).bind(u.elo).first<{ n: number }>())!;
       mine = { rank: n + 1, elo: u.elo, games: u.games };
     }
   }
-  return { top: rows, me: mine };
+  return { mode, top: rows, me: mine };
 }
 
 async function friendsList(env: Env, me: string) {
@@ -529,7 +542,7 @@ async function friendsList(env: Env, me: string) {
       WHERE (f.user_id = ? AND f.status = 'accepted') OR (f.status = 'pending' AND (f.user_id = ? OR f.friend_id = ?))`,
   ).bind(me, me, me, me).all<{ status: string; user_id: string; friend_id: string; id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
   const card = (r: (typeof rows.results)[number]) => ({ id: r.id, name: r.name, elo: r.elo,
-    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-cavalier', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' });
+    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' });
   const friends = rows.results.filter((r) => r.status === 'accepted').map(card);
   const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
   const online: string[] = friends.length
@@ -588,13 +601,15 @@ async function recentGames(env: Env, me: string) {
             w.name AS white, b.name AS black, length(g.moves) - length(replace(g.moves, ' ', '')) + 1 AS plies
        FROM games g LEFT JOIN users w ON w.id = g.white_id LEFT JOIN users b ON b.id = g.black_id
       WHERE g.white_id = ? OR g.black_id = ? ORDER BY g.ended_at DESC LIMIT 50`,
-  ).bind(me, me).all<{ white_id: string; rated: number; white_delta: number; black_delta: number }>();
+  ).bind(me, me).all<{ white_id: string; black_id: string; rated: number; white_delta: number; black_delta: number }>();
   // Elo après chaque partie : on part de l'Elo actuel et on remonte le temps
-  let elo = (await env.DB.prepare('SELECT elo FROM users WHERE id = ?').bind(me).first<{ elo: number }>())!.elo;
+  const now = (await env.DB.prepare('SELECT elo, ai_elo FROM users WHERE id = ?').bind(me).first<{ elo: number; ai_elo: number }>())!;
+  const running = { online: now.elo, ai: now.ai_elo };
   return rows.results.map((g) => {
-    const after = elo;
-    elo -= g.white_id === me ? g.white_delta : g.black_delta;
-    return { ...g, elo_after: after };
+    const kind = botLevel(g.white_id) !== null || botLevel(g.black_id) !== null ? 'ai' : 'online';
+    const after = running[kind];
+    running[kind] -= g.white_id === me ? g.white_delta : g.black_delta;
+    return { ...g, kind, elo_after: after };
   });
 }
 
@@ -612,9 +627,9 @@ async function adminConnexions(env: Env) {
   const inLobby: { id: string; since: number }[] = await (await lobby.fetch('https://lobby/online-all')).json();
   const since = new Map(inLobby.map((o) => [o.id, o.since]));
   const players = (await env.DB.prepare(
-    `SELECT u.id, u.name, u.email, u.google_sub IS NOT NULL AS google, u.created_at, u.last_seen, u.elo, u.games, p.data
+    `SELECT u.id, u.name, u.email, u.google_sub IS NOT NULL AS google, u.created_at, u.last_seen, u.elo, u.ai_elo, u.games + u.ai_games AS games, p.data
        FROM users u LEFT JOIN profiles p ON p.user_id = u.id ORDER BY COALESCE(u.last_seen, u.created_at) DESC LIMIT 500`,
-  ).all<{ id: string; name: string; email: string | null; google: number; created_at: number; last_seen: number | null; elo: number; games: number; data: string | null }>()).results
+  ).all<{ id: string; name: string; email: string | null; google: number; created_at: number; last_seen: number | null; elo: number; ai_elo: number; games: number; data: string | null }>()).results
     .map(({ data, ...u }) => {
       let avatar = '';
       try { avatar = (JSON.parse(data ?? '{}') as Wallet).equipped?.avatar ?? ''; } catch { /* profil illisible */ }
@@ -650,7 +665,7 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'GET' && path === '/api/leaderboard') {
     let meId: string | null = null;
     try { meId = (await currentUser(env, req)).id; } catch { /* visiteur */ }
-    return leaderboard(env, meId);
+    return leaderboard(env, meId, new URL(req.url).searchParams.get('mode') === 'ai' ? 'ai' : 'online');
   }
 
   // Déconnexion : marche même si la session a déjà expiré, et efface toujours le cookie.

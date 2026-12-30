@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './components/Avatar';
 import { DailyGift } from './components/DailyGift';
 import { useWelcomeBonus, WelcomeBonus } from './components/WelcomeBonus';
-import { LevelDialog } from './components/LevelPicker';
 import { Toasts } from './components/Toast';
 import { TopBar, type Tab } from './components/TopBar';
 import { setMusicScene } from './game/musicEngine';
@@ -42,9 +41,9 @@ function Searching({ onBot }: { onBot: (setup: Setup) => void }) {
   const since = lobby.queue?.since ?? 0;
   // un bot par recherche : nom au hasard, niveau proche de l'Elo du joueur
   const bot = useMemo(() => {
-    const level = closestBotLevel(session?.user.elo ?? 800);
+    const level = closestBotLevel(session?.user.aiElo ?? 800);
     return { level, name: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)] };
-  }, [since, session?.user.elo]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [since, session?.user.aiElo]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!lobby.queue) return null;
   const s = Math.floor((Date.now() - lobby.queue.since) / 1000);
   const offer = s >= BOT_AFTER + keepLooking;
@@ -88,7 +87,6 @@ export function App() {
   const [game, setGame] = useState<Current | null>(null);
   const [inGame, setInGame] = useState(false);
   const [choosing, setChoosing] = useState<false | 'ai' | 'online'>(false);
-  const [levelLater, setLevelLater] = useState(false);
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
 
   const [accountReady, setAccountReady] = useState(false);
@@ -119,7 +117,7 @@ export function App() {
       ) : tab === 'shop' ? (
         <Shop />
       ) : tab === 'missions' ? (
-        <Missions />
+        <Missions onPlayLevel={(level) => startAI({ mode: 'ai', level, color: Math.random() < 0.5 ? 'w' : 'b', base: 300, inc: 3 })} />
       ) : tab === 'puzzles' ? (
         <Puzzles />
       ) : tab === 'ranking' ? (
@@ -139,7 +137,6 @@ export function App() {
       <Searching onBot={startAI} />
       <WelcomeBonus bonus={welcome} onClose={closeWelcome} />
       {accountReady && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
-      {session?.user.needLevel && !levelLater && !inGame && !choosing && !lobby.queue && <LevelDialog onClose={() => setLevelLater(true)} />}
       {inv && (
         <div className="overlay">
           <div className="dialog panel invite-card">

@@ -1,10 +1,11 @@
 import '../styles/cosmetics.css';
+import { CrestLogo } from './CrestLogo';
 
 // Avatar rond avec son cadre de boutique (or, flammes, arc-en-ciel…).
 export function Avatar({ emoji, frame = 'none', size = 36 }: { emoji: string; frame?: string; size?: number }) {
   return (
     <span className={`av frame-${frame}`} style={{ width: size, height: size, fontSize: size * 0.58 }}>
-      <span className="av-inner">{emoji}</span>
+      <span className="av-inner">{emoji === 'logo' ? <CrestLogo size={Math.round(size * 0.72)} /> : emoji}</span>
     </span>
   );
 }

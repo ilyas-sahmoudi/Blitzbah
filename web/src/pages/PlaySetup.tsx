@@ -52,7 +52,7 @@ export function PlaySetup({ onStart, onOnline, onQuick, onClose, initialMode = '
   };
   const profile = useProfile();
   // L'IA est choisie selon l'Elo : celui du compte, ou celui estimé pour l'invité dans ce navigateur
-  const myElo = session ? session.user.elo : profile.guestElo ?? GUEST_START_ELO;
+  const myElo = session ? session.user.aiElo ?? 800 : profile.guestElo ?? GUEST_START_ELO;
   const level = closestBotLevel(myElo);
   const [color, setColor] = useState<'w' | 'b' | 'r'>('w');
   const [time, setTime] = useState(2);

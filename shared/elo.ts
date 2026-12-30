@@ -8,7 +8,7 @@ export const START_LEVELS = [
   { elo: 1200, name: 'Avancé', text: 'Je joue souvent' },
   { elo: 1600, name: 'Expert', text: 'Je joue en club ou en tournoi' },
 ];
-export const DEFAULT_ELO = 1200;      // compte sans niveau choisi
+export const DEFAULT_ELO = 800;       // tout le monde commence à 800 (IA et en ligne)
 export const MIN_ELO = 100;
 
 // Les 7 niveaux de l'IA et leur Elo
@@ -34,8 +34,11 @@ export function botLevel(id: string) {
 }
 
 // K : de combien une partie fait bouger l'Elo.
-// 10 au-dessus de 2400, sinon 40 pour les 30 premières parties classées, puis 20.
+// Première partie classée = partie de placement (K = 400 : ±200 contre un adversaire de même niveau).
+// Ensuite 40 pour les 30 premières parties, puis 20, et 10 au-dessus de 2400.
+export const PLACEMENT_K = 400;
 export function kFactor(elo: number, ratedGames: number) {
+  if (ratedGames === 0) return PLACEMENT_K;
   if (elo > 2400) return 10;
   return ratedGames < 30 ? 40 : 20;
 }

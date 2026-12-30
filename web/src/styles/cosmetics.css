@@ -60,3 +60,7 @@
   animation: fall 3.4s linear infinite; }
 .victory-fx.hearts i::before { content: '❤'; }
 .victory-fx.inbox.hearts i { font-size: 14px; animation-duration: 2.4s; }
+
+/* Logo du jeu en avatar : fond de l'écusson selon le thème */
+:root { --crest-shield-a: #2a2a30; --crest-shield-b: #0b0b0e; --crest-line: #121216; }
+.av-inner .crest-logo { display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }

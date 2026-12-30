@@ -75,7 +75,8 @@ export const ITEMS: Item[] = [
       w3d: { color: 0xfff4f8, metal: 0.25, rough: 0.12 }, b3d: { color: 0xc96b8f, metal: 0.8, rough: 0.2 } } },
 
   // Avatars
-  { id: 'avatar-cavalier', cat: 'avatar', name: 'Cavalier', desc: 'L\u2019avatar de départ.', price: 0, currency: 'coins', rarity: 'commun', avatar: '♞' },
+  { id: 'avatar-logo', cat: 'avatar', name: 'Logo SHMD', desc: 'Le logo du jeu, aux couleurs de ton thème.', price: 0, currency: 'coins', rarity: 'commun', avatar: 'logo' },
+  { id: 'avatar-cavalier', cat: 'avatar', name: 'Cavalier', desc: 'L\u2019ancien avatar de départ.', price: 0, currency: 'coins', rarity: 'commun', avatar: '♞' },
   { id: 'avatar-renard', cat: 'avatar', name: 'Renard', desc: 'Rusé, comme ton jeu.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🦊' },
   { id: 'avatar-robot', cat: 'avatar', name: 'Robot', desc: 'Calcule tout, tout le temps.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🤖' },
   { id: 'avatar-loup', cat: 'avatar', name: 'Loup', desc: 'Joue en meute.', price: 250, currency: 'coins', rarity: 'rare', avatar: '🐺' },
@@ -130,7 +131,7 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
 ];
 
 export const DEFAULT_EQUIPPED: Record<Look, string> = {
-  board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
+  board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-logo',
   frame: 'frame-aucun', effect: 'effect-aucun', victory: 'victory-aucun',
 };
 

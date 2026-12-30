@@ -6,7 +6,9 @@ import { getProfile, replaceProfile, updateProfile } from './profile';
 export interface User {
   id: string; email: string | null; name: string; google: boolean; password: boolean;
   admin?: boolean;        // créateur du jeu : accès à la page Admin
+  // en ligne : elo, ratedGames, games… ; contre l'IA : ai*
   elo: number; ratedGames?: number; needLevel?: boolean; games: number; wins: number; draws: number; losses: number;
+  aiElo?: number; aiRatedGames?: number; aiGames?: number; aiWins?: number; aiDraws?: number; aiLosses?: number;
   details?: Details;
 }
 export interface Details {
@@ -103,9 +105,9 @@ function signedIn(reply: AccountReply) {
   applyAccount(reply);
 }
 
-export async function register(email: string, name: string, password: string, level: number) {
+export async function register(email: string, name: string, password: string) {
   signedIn(await call<AccountReply>('/register', {
-    method: 'POST', body: JSON.stringify({ email, name, password, level, profile: guestProgress(), terms: TERMS_VERSION }),
+    method: 'POST', body: JSON.stringify({ email, name, password, profile: guestProgress(), terms: TERMS_VERSION }),
   }));
 }
 

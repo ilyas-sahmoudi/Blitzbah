@@ -68,7 +68,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   const nameOf = (c: 'w' | 'b') =>
     setup.mode === 'ai' ? (c === setup.color ? profile.name : aiName) : c === 'w' ? 'Blancs' : 'Noirs';
   const avatarOf = (c: 'w' | 'b') => (setup.mode === 'ai' && c !== setup.color ? '🤖' : c === 'w' ? '♔' : '♚');
-  const eloOf = (c: 'w' | 'b') => (setup.mode !== 'ai' ? null : c !== setup.color ? BOT_ELO[setup.level] : session?.user.elo ?? null);
+  const eloOf = (c: 'w' | 'b') => (setup.mode !== 'ai' ? null : c !== setup.color ? BOT_ELO[setup.level] : session?.user.aiElo ?? null);
   const running = (c: 'w' | 'b') => !g.result && g.moves.length > 0 && g.state!.turn === c;
 
   const shown = review.state ?? g.state;

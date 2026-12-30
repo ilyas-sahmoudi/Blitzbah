@@ -2,7 +2,7 @@
 // Le même code tourne dans le navigateur (invité) et sur le serveur (compte), où il fait foi.
 import { DEFAULT_EQUIPPED, findItem, priceOf } from './catalog';
 
-export type Stat = 'games' | 'wins' | 'aiWins' | 'hardWins' | 'onlineGames' | 'onlineWins' | 'puzzles' | 'rushBest' | 'moves';
+export type Stat = 'games' | 'wins' | 'aiWins' | 'hardWins' | 'onlineGames' | 'onlineWins' | 'puzzles' | 'rushBest' | 'moves' | 'aiLevels';
 type Counts = Partial<Record<Stat, number>>;
 
 export interface Progress {
@@ -22,6 +22,7 @@ export interface Wallet {
   myPuzzles?: { id: string; mate: number; moves: string[]; solution: string[]; own?: boolean }[];
   gift?: { last: string; streak: number };     // cadeau du jour : dernier jour récupéré et série (1 à 7)
   welcome?: string;                            // bonus de bienvenue du compte déjà donné (date)
+  beaten?: number[];                           // Défi des 7 IA : niveaux battus (victoire prouvée, sans aide)
 }
 
 export interface Mission { id: string; text: string; stat: Stat; goal: number; coins: number; gems?: number; xp: number }
@@ -51,7 +52,10 @@ export const TROPHIES: Trophy[] = [
   { id: 't-puz10', icon: '🧩', name: 'Curieux', text: 'Résous 10 puzzles', stat: 'puzzles', goal: 10, gems: 1 },
   { id: 't-puz100', icon: '💡', name: 'Tacticien', text: 'Résous 100 puzzles', stat: 'puzzles', goal: 100, gems: 5 },
   { id: 't-rush', icon: '⚡', name: 'Éclair', text: 'Fais 15 au Puzzle Rush', stat: 'rushBest', goal: 15, gems: 3 },
+  { id: 't-ia4', icon: '🏅', name: 'Chasseur d\u2019IA', text: 'Bats 4 niveaux différents de l\u2019IA (Défi des 7 IA)', stat: 'aiLevels', goal: 4, gems: 5 },
+  { id: 't-ia7', icon: '🏆', name: 'Maître des 7 IA', text: 'Bats les 7 niveaux de l\u2019IA', stat: 'aiLevels', goal: 7, gems: 25 },
 ];
+export const AI_LEVEL_COUNT = 7;
 
 // ---------- Récompenses ----------
 // Jetons gagnés contre l'IA, du niveau Débutant (0) à Expert (6)
@@ -131,7 +135,7 @@ export type Action =
   | { type: 'buy'; item: string }
   | { type: 'equip'; item: string }
   | { type: 'claim'; id: string }
-  | { type: 'game'; mode: 'ai' | 'local'; level: number; win: boolean | null; helped: boolean; moves: number }
+  | { type: 'game'; mode: 'ai' | 'local'; level: number; win: boolean | null; helped: boolean; moves: number; dup?: boolean }
   | { type: 'online'; rated: boolean; win: boolean | null; moves: number }
   | { type: 'puzzle'; id: string; mate: number; daily?: boolean; rush?: boolean }
   | { type: 'rush-start' }
@@ -207,6 +211,15 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
         give(aiReward(a.level, a.win, a.helped));
       }
       if (a.win && a.mode === 'ai') { track('wins'); track('aiWins'); if (a.level >= 5) track('hardWins'); }
+      // Défi des 7 IA : un niveau compte quand il est battu sans aide (le serveur a vérifié le mat)
+      if (a.win && a.mode === 'ai' && !a.helped && !a.dup && Number.isInteger(a.level) && a.level >= 0 && a.level < AI_LEVEL_COUNT) {
+        const beaten = w.beaten ?? [];
+        if (!beaten.includes(a.level)) {
+          w = { ...w, beaten: [...beaten, a.level].sort((x, y) => x - y) };
+          events.push(`🏅 Défi des 7 IA : ${w.beaten!.length}/${AI_LEVEL_COUNT}`);
+        }
+        track('aiLevels', w.beaten!.length, 'max');
+      }
       break;
     }
     case 'online': {

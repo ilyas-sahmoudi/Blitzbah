@@ -76,3 +76,14 @@
 .bot-offer .bot-face { font-size: 30px; line-height: 1; }
 .bot-offer p { margin: 4px 0 0; font-size: 14px; }
 .searching .dialog-buttons { flex-wrap: wrap; justify-content: center; }
+
+/* Deux classements : IA et en ligne */
+.lb-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-bottom: 14px; border-radius: 16px;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
+.lb-modes button { padding: 11px; border-radius: 12px; font-weight: 800; color: var(--muted); }
+.lb-modes button.on { color: var(--text); background: var(--panel-light, rgba(255, 255, 255, 0.1)); box-shadow: inset 0 0 0 1px var(--gold); }
+
+.lb-badge { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 800; vertical-align: 2px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); }
+.lb-badge.full { color: #2a1700; background: linear-gradient(180deg, var(--gold-2), var(--gold)); border-color: transparent; }
+.lb-name em.lb-badge { align-self: flex-start; margin: 2px 0 1px; }

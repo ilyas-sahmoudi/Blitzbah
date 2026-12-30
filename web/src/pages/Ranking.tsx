@@ -12,11 +12,11 @@ import { inviteFriend, markOnline, onFriendsChange, useLobby, type Opponent } fr
 import { itemById } from '../store/shop';
 import './Ranking.css';
 
-interface Row extends Opponent { rank: number; games: number; wins: number }
-interface Board { top: Row[]; me: { rank: number; elo: number; games: number } | null }
+interface Row extends Opponent { rank: number; games: number; wins: number; badge?: number }
+interface Board { mode?: 'ai' | 'online'; top: Row[]; me: { rank: number; elo: number; games: number } | null }
 interface Friends { friends: (Opponent & { online: boolean })[]; incoming: Opponent[]; outgoing: Opponent[] }
 interface GameRow { id: string; result: string; reason: string; rated: number; base: number; inc: number; white: string | null; black: string | null;
-  white_id: string; black_id: string; elo_after: number; white_delta: number; black_delta: number; ended_at: number; plies: number }
+  white_id: string; black_id: string; elo_after: number; white_delta: number; black_delta: number; ended_at: number; plies: number; kind?: 'ai' | 'online' }
 
 const DEFIS = [{ label: '3 + 2', base: 180, inc: 2 }, { label: '5 + 3', base: 300, inc: 3 }, { label: '10 min', base: 600, inc: 0 }];
 
@@ -25,23 +25,24 @@ function PlayerAvatar({ p, size = 40 }: { p: Opponent; size?: number }) {
 }
 
 // Carte du joueur : son rang, son Elo et sa courbe. Toujours visible, au-dessus du Top 50 et de l'historique.
-function MyRank({ data, games }: { data: Board | null; games: GameRow[] | null }) {
+function MyRank({ data, games, mode }: { data: Board | null; games: GameRow[] | null; mode: 'ai' | 'online' }) {
   const session = useSession();
   const points = useMemo(() => {
-    const rated = (games ?? []).filter((g) => g.rated).reverse();
+    const rated = (games ?? []).filter((g) => g.rated && (g.kind ?? 'online') === mode).reverse();
     if (!rated.length) return [];
     const first = rated[0];
     const before = first.elo_after - (first.white_id === session?.user.id ? first.white_delta : first.black_delta);
     return [before, ...rated.map((g) => g.elo_after)];
-  }, [games, session?.user.id]);
+  }, [games, session?.user.id, mode]);
   if (!session) return null;
   const me = data?.me;
+  const myElo = mode === 'ai' ? session.user.aiElo ?? 800 : session.user.elo;
   return (
     <div className="panel my-rank-card">
       <div className="my-rank">
-        <span>Ton classement</span>
+        <span>{mode === 'ai' ? 'Ton classement IA' : 'Ton classement en ligne'}</span>
         <b>{me ? `#${me.rank}` : '—'}</b>
-        <span>{me?.elo ?? session.user.elo} Elo · {me?.games ?? 0} parties classées</span>
+        <span>{me?.elo ?? myElo} Elo · {me?.games ?? 0} parties classées{!me ? ' · ta 1re partie te place' : ''}</span>
       </div>
       {games && <EloCurve points={points} />}
     </div>
@@ -63,7 +64,7 @@ function Leaderboard({ data, error }: { data: Board | null; error: string }) {
             <div key={r.id} className={`lb-row ${r.id === session?.user.id ? 'me' : ''} ${r.rank <= 3 ? 'podium' : ''}`}>
               <span className="lb-rank">{medal(r.rank)}</span>
               <PlayerAvatar p={r} size={38} />
-              <span className="lb-name">{r.name}<small>{r.games} parties · {Math.round((r.wins / Math.max(1, r.games)) * 100)} % de victoires</small></span>
+              <span className="lb-name">{r.name}{!!r.badge && <em className={`lb-badge ${r.badge === 7 ? 'full' : ''}`} title="Défi des 7 IA">🏅 {r.badge}/7</em>}<small>{r.games} parties · {Math.round((r.wins / Math.max(1, r.games)) * 100)} % de victoires</small></span>
               <span className="lb-elo">{r.elo}</span>
             </div>
           ))}
@@ -200,19 +201,21 @@ function History({ games, error }: { games: GameRow[] | null; error: string }) {
 export function Ranking({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
   const session = useSession();
   const [tab, setTab] = useState<'top' | 'friends' | 'games'>('top');
+  const [mode, setMode] = useState<'ai' | 'online'>('ai');
   const [login, setLogin] = useState(false);
   const [data, setData] = useState<Board | null>(null);
   const [games, setGames] = useState<GameRow[] | null>(null);
   const [error, setError] = useState('');
   const [gamesError, setGamesError] = useState('');
-  const userId = session?.user.id, elo = session?.user.elo;
+  const userId = session?.user.id, elo = session?.user.elo, aiElo = session?.user.aiElo;
   useEffect(() => {
     let live = true;
-    call<Board>('/leaderboard').then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
+    setData(null); setError('');
+    call<Board>(`/leaderboard?mode=${mode}`).then((d) => live && setData(d)).catch((e: Error) => live && setError(e.message));
     if (userId) call<GameRow[]>('/games').then((g) => live && setGames(g)).catch((e: Error) => live && setGamesError(e.message));
     else setGames(null);
     return () => { live = false; };
-  }, [userId, elo]);
+  }, [userId, elo, aiElo, mode]);
   return (
     <main className="ranking">
       <header className="ranking-head">
@@ -223,7 +226,13 @@ export function Ranking({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
           <button className={`chip ${tab === 'games' ? 'on' : ''}`} onClick={() => setTab('games')}>Historique</button>
         </div>
       </header>
-      {tab !== 'friends' && <MyRank data={data} games={games} />}
+      {tab === 'top' && (
+        <div className="lb-modes">
+          <button className={mode === 'ai' ? 'on' : ''} onClick={() => setMode('ai')}>🤖 Classement IA</button>
+          <button className={mode === 'online' ? 'on' : ''} onClick={() => setMode('online')}>🌐 Classement en ligne</button>
+        </div>
+      )}
+      {tab === 'top' && <MyRank data={data} games={games} mode={mode} />}
       {tab === 'top' ? <Leaderboard data={data} error={error} /> : !session ? (
         <div className="panel login-needed">
           <p>Connecte-toi pour ajouter des amis et voir tes parties.</p>
