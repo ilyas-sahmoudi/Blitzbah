@@ -20,6 +20,7 @@ struct EngineSettings {
 
     // 0 Débutant, 1 Novice, 2 Facile (profondeur 1), 3 Moyen (2), 4 Confirmé (3), 5 Difficile (4), 6 Expert (max).
     static constexpr int LEVEL_COUNT = 7;
+    static constexpr int ANALYSIS_LEVEL = 7;   // analyse du coach, pas un niveau de jeu
     static EngineSettings forLevel(int level);
 };
 

@@ -8,6 +8,7 @@ import { useCosmetics } from '../store/shop';
 import { Avatar, VictoryEffect } from '../components/Avatar';
 import { MoveList, useReview, Versus } from '../components/MoveList';
 import { MusicPlayer } from '../components/MusicPlayer';
+import { CoachPanel } from '../components/CoachPanel';
 import { toast } from '../components/Toast';
 import { SoundLabel, useGameSounds, useSound } from '../game/sound';
 import './Game.css';
@@ -48,6 +49,8 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   const sound = useSound();
   const [drawing, setDrawing] = useState(false);
   const [confirmDraw, setConfirmDraw] = useState(false);
+  const [coachArrow, setCoachArrow] = useState<{ ply: number; uci: string } | null>(null);
+  const [coachStart, setCoachStart] = useState(0);
   const outcome = g.result?.outcome ?? null;
   useGameSounds(g.state?.san, outcome);
   const [score, setScore] = useState(series.get(setup.level) ?? [0, 0] as [number, number]);
@@ -73,7 +76,8 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
 
   const shown = review.state ?? g.state;
   const boardProps = {
-    fen: shown.fen, legal: shown.legal, lastMove: review.lastMove, hint: review.past ? null : g.hint,
+    fen: shown.fen, legal: shown.legal, lastMove: review.lastMove,
+    hint: review.past ? (coachArrow && coachArrow.ply === review.at ? coachArrow.uci : null) : g.hint,
     check: shown.check, flipped, interactive: !g.result && !g.isAITurn && !review.past, onMove: g.play, drawing,
   };
   const askDraw = async () => {
@@ -116,6 +120,10 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
         <div className="status panel">{status}</div>
         {setup.mode === 'ai' && <Versus left={profile.name} right={setup.bot ? `🤖 ${setup.bot.name}` : 'IA'} score={score} />}
         <MoveList san={g.state.san} at={review.at} go={review.go} />
+        <CoachPanel engine={g.engine} moves={g.moves} san={g.state.san} color={setup.mode === 'ai' ? setup.color : null}
+                    finished={!!g.result} resultText={g.result ? `${g.result.title} — ${g.result.text}` : ''} startSignal={coachStart}
+                    onShow={(ply, best) => { setCoachArrow(best ? { ply, uci: best } : null); review.go(ply); }}
+                    onTip={setup.mode === 'ai' ? g.requestTip : undefined} />
         <div className="actions">
           <button className="btn" onClick={g.undo} disabled={g.moves.length === 0 || !!g.result}>↶ Annuler</button>
           <button className="btn" onClick={g.requestHint} disabled={setup.mode !== 'ai' || g.isAITurn || !!g.result}>✦ Conseil</button>
@@ -178,6 +186,7 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
             {g.result.elo && <p className="muted">{g.result.elo.rated ? `Ton Elo : ${g.result.elo.elo}` : `Partie non classée, ton Elo reste à ${g.result.elo.elo}`}</p>}
             <div className="dialog-buttons">
               <button className="btn" onClick={() => setHideResult(true)}>Voir la partie</button>
+              <button className="btn btn-violet" onClick={() => { setHideResult(true); setCoachStart((n) => n + 1); }}>🎓 Analyse du coach</button>
               <button className="btn btn-gold" onClick={onRematch}>↻ Revanche</button>
             </div>
             <button className="auth-later" onClick={onHome}>Retour à l&apos;accueil</button>

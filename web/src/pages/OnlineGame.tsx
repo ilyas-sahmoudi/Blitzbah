@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar, VictoryEffect } from '../components/Avatar';
 import { BoardView, useBoardView, ViewToggle } from '../components/BoardView';
 import { MoveList, useReview, Versus } from '../components/MoveList';
+import { CoachPanel } from '../components/CoachPanel';
+import { enginePromise } from '../game/useGame';
+import type { Engine } from '../engine/wasm';
 import { MusicPlayer } from '../components/MusicPlayer';
 import { SoundLabel, useGameSounds, useSound, type Outcome } from '../game/sound';
 import { toast } from '../components/Toast';
@@ -34,6 +37,10 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
   const sound = useSound();
   const [drawing, setDrawing] = useState(false);
   const [sideTab, setSideTab] = useState<'chat' | 'notes'>('chat');
+  // coach après la partie : analyse avec le moteur de la page (pas d'aide pendant une partie contre un vrai joueur)
+  const [coachEngine, setCoachEngine] = useState<Engine | null>(null);
+  useEffect(() => { enginePromise.then(setCoachEngine); }, []);
+  const [coachArrow, setCoachArrow] = useState<{ ply: number; uci: string } | null>(null);
   const noteKey = `shmd.notes.${setup.code}`;
   const [notes, setNotes] = useState(() => { try { return localStorage.getItem(noteKey) ?? ''; } catch { return ''; } });
   const saveNotes = (t: string) => { setNotes(t); try { localStorage.setItem(noteKey, t); } catch { /* navigation privée */ } };
@@ -131,7 +138,7 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
         {card(top)}
         <div className="board-area">
           <BoardView view={view} fen={shown.fen} legal={myTurn && !review.past ? shown.legal : []} lastMove={review.lastMove} drawing={drawing}
-                     hint={null} check={shown.check} flipped={flipped} interactive={myTurn && !review.past} onMove={g.play} />
+                     hint={review.past && coachArrow && coachArrow.ply === review.at ? coachArrow.uci : null} check={shown.check} flipped={flipped} interactive={myTurn && !review.past} onMove={g.play} />
         </div>
         {card(bottom)}
       </section>
@@ -162,6 +169,10 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
 
         {white && black && <Versus left={playerOf(bottom)!.name} right={playerOf(top)!.name} score={[g.score[bottom], g.score[top]]} />}
         <MoveList san={g.state.san} at={review.at} go={review.go} />
+        {g.phase === 'over' && !g.result?.aborted && g.moves.length >= 2 && (
+          <CoachPanel engine={coachEngine} moves={g.moves} san={g.state.san} color={you} finished resultText={title} startSignal={0}
+                      onShow={(ply, best) => { setCoachArrow(best ? { ply, uci: best } : null); review.go(ply); }} />
+        )}
 
         <div className="chat panel">
           {you && (

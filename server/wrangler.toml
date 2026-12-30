@@ -17,6 +17,10 @@ ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://shmd-ches
 ADMIN_EMAILS = "ilyassahmoudi.eng@gmail.com"
 GOOGLE_CLIENT_ID = "927120465094-20ko93g7rgo8sh486jkc0ehc12kr7f7j.apps.googleusercontent.com"
 
+# Coach IA (Workers AI, quota gratuit par jour)
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "LOBBY"
 class_name = "Lobby"

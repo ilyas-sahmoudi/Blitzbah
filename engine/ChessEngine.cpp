@@ -206,6 +206,9 @@ EngineSettings EngineSettings::forLevel(int level) {
         s.mistakeChance = 10; s.mistakeMaxLoss = 150;
         break;
     case 5:  s.maxDepth = 4;  s.timeLimitMs = 1500; break;
+    // 7 : analyse du coach (pas un niveau de jeu) : rapide, sans hasard ni livre d'ouvertures,
+    // pour donner une vraie évaluation de chaque position de la partie.
+    case ANALYSIS_LEVEL: s.maxDepth = 5; s.timeLimitMs = 350; s.useOpeningBook = false; break;
     default: s.maxDepth = 30; s.timeLimitMs = 4000; break;
     }
     return s;

@@ -15,6 +15,7 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   GOOGLE_CLIENT_ID: string;
   ADMIN_EMAILS: string;
+  AI?: Ai;                                  // Workers AI (coach) ; absent en local sans connexion
 }
 
 const SESSION_DAYS = 30;
@@ -619,6 +620,48 @@ function socket(env: Env, ns: DurableObjectNamespace, name: string, req: Request
   return ns.get(ns.idFromName(name)).fetch(new Request(req.url, { headers }));
 }
 
+// ---------- Coach IA (Workers AI) ----------
+const COACH_PER_DAY = 30;
+const COACH_MODELS = ['@cf/zai-org/glm-4.7-flash', '@cf/meta/llama-3.1-8b-instruct-fast'];
+const COACH_LANG: Record<string, string> = {
+  fr: 'Réponds en français simple.',
+  en: 'Answer in simple English.',
+  ar: 'أجب بالدارجة المغربية مكتوبة بالحروف العربية، بجمل بسيطة.',
+};
+async function coach(env: Env, userId: string, b: Record<string, unknown>) {
+  if (!env.AI) throw new HttpError(503, 'Le coach IA n\u2019est pas disponible pour le moment.');
+  const question = String(b.question ?? '').trim().slice(0, 300);
+  if (question.length < 2) throw new HttpError(400, 'Pose ta question au coach.');
+  const context = String(b.context ?? '').slice(0, 4000);
+  const lang = COACH_LANG[String(b.lang ?? 'fr')] ? String(b.lang) : 'fr';
+  const history = (Array.isArray(b.history) ? b.history : []).slice(-6)
+    .filter((m): m is { role: string; content: string } => !!m && typeof m === 'object' && typeof (m as { content?: unknown }).content === 'string')
+    .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content.slice(0, 600) }));
+  // limite gratuite : COACH_PER_DAY questions par jour
+  const day = new Date().toISOString().slice(0, 10);
+  const used = await env.DB.prepare('INSERT INTO coach_usage (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1 RETURNING n')
+    .bind(userId, day).first<{ n: number }>();
+  if ((used?.n ?? 0) > COACH_PER_DAY) throw new HttpError(429, `Le coach a déjà répondu à ${COACH_PER_DAY} questions aujourd\u2019hui. Reviens demain !`);
+  const system = [
+    'Tu es « Coach SHMD », le coach d\u2019échecs bienveillant du jeu SHMD Chess, pour des joueurs débutants à intermédiaires.',
+    COACH_LANG[lang],
+    'Appuie-toi seulement sur les données de la partie ci-dessous (coups, analyse du moteur, meilleurs coups). N\u2019invente pas de variantes ni de coups.',
+    'Explique les idées (développement, sécurité du roi, pièces en prise, centre, finales) avec des phrases courtes. 6 phrases maximum.',
+    'Si la question n\u2019a rien à voir avec les échecs ou la partie, ramène gentiment la discussion vers les échecs.',
+    '', 'Données de la partie :', context || '(aucune donnée)',
+  ].join('\n');
+  const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: question }];
+  for (const model of COACH_MODELS) {
+    try {
+      const out = await env.AI.run(model as Parameters<Ai['run']>[0], { messages, max_tokens: 450 } as never) as
+        { response?: string; choices?: { message?: { content?: string } }[] };
+      const answer = (out.response ?? out.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      if (answer) return { answer: answer.slice(0, 2000) };
+    } catch (e) { console.error('coach', model, e); }
+  }
+  throw new HttpError(503, 'Le coach IA ne répond pas pour le moment. Réessaie dans un instant.');
+}
+
 // ---------- Admin : qui est connecté ----------
 const LOGINS_DAYS = 30;
 async function adminConnexions(env: Env) {
@@ -689,6 +732,7 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'POST' && path === '/api/friends/accept') return acceptFriend(env, me, String((await body(req)).id ?? ''));
   if (m === 'DELETE' && path.startsWith('/api/friends/')) return removeFriend(env, me.id, path.slice('/api/friends/'.length));
   if (m === 'POST' && path === '/api/act') return act(env, me.id, await body(req));
+  if (m === 'POST' && path === '/api/coach') return coach(env, me.id, await body(req));
   if (m === 'PUT' && path === '/api/password') return changePassword(env, req, me);
   if (m === 'PUT' && path === '/api/level') return chooseLevel(env, me.id, (await body(req)).level);
   if (m === 'PUT' && path === '/api/details') {

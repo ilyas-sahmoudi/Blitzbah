@@ -7,6 +7,7 @@ import { getSession, refreshAccount } from '../store/auth';
 import { getProfile, GUEST_START_ELO, updateProfile } from '../store/profile';
 import { act, type EloChange } from '../store/wallet';
 import { saveOwnPuzzle } from '../store/puzzles';
+import { pieceAt } from './coach';
 
 // Moteur pour les règles (rapide, sur la page). L'IA, elle, tourne dans un worker.
 export const enginePromise: Promise<Engine> = loadEngine();
@@ -169,6 +170,16 @@ export function useGame(setup: Setup) {
     askAI(moves, HINT_LEVEL).then((r) => setHint(r.move || null));
   }, [finished, isAITurn, thinking, moves]);
 
+  // Indice du coach : il dit quelle pièce jouer, sans montrer le coup (compte comme une aide)
+  const requestTip = useCallback(async () => {
+    if (finished || isAITurn || thinking || !state) return null;
+    usedHelp.current = true;
+    const r = await askAI(moves, HINT_LEVEL);
+    if (!r.move) return null;
+    const from = r.move.slice(0, 2);
+    return { piece: pieceAt(state.fen, from), from, capture: /x/.test(engine?.gameState([...moves, r.move]).san.slice(-1)[0] ?? ''), check: !!engine?.gameState([...moves, r.move]).check, mate: r.mate };
+  }, [finished, isAITurn, thinking, moves, state, engine]);
+
   const resign = useCallback(() => {
     if (finished || !state) return;
     const me = setup.mode === 'ai' ? setup.color : state.turn;
@@ -192,5 +203,5 @@ export function useGame(setup: Setup) {
     return true;
   }, [finished, state, thinking, setup, moves, finish]);
 
-  return { canDraw, offerDraw, state, moves, thinking, evaluation, hint, clocks, result, isAITurn, play, undo, requestHint, resign, ready: engine !== null };
+  return { canDraw, offerDraw, state, moves, thinking, evaluation, hint, clocks, result, isAITurn, play, undo, requestHint, requestTip, resign, engine, ready: engine !== null };
 }

@@ -84,6 +84,13 @@ int main() {
     CHECK(mediumMiss > 0.03 && mediumMiss < 0.5, "Moyen laisse le pion %.0f %% du temps (attendu 3-50 %%)", mediumMiss * 100);
     CHECK(missRate(5, freePawn, "e4d5", 3) == 0, "Difficile prend toujours le pion");
 
+    // Analyse du coach : sans hasard, sans livre, rapide
+    {
+        EngineSettings a = EngineSettings::forLevel(EngineSettings::ANALYSIS_LEVEL);
+        CHECK(a.randomMargin == 0 && a.mistakeChance == 0 && !a.useOpeningBook && a.timeLimitMs <= 400, "analyse du coach : fiable et rapide");
+        CHECK(missRate(EngineSettings::ANALYSIS_LEVEL, freeRook, "e4d5", 5) == 0, "analyse : voit la tour offerte");
+    }
+
     // Mat en un : même Débutant ne le rate pas (pas d'erreur quand un mat est en vue).
     CHECK(missRate(0, "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "a1a8", 100) == 0, "Débutant trouve toujours le mat en un");
 
