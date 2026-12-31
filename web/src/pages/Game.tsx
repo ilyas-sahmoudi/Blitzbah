@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { t } from '../i18n';
+import { t, useLang } from '../i18n';
+import { LevelPath } from '../components/LevelPath';
+import { BOOKS, type BookLang } from '../data/books';
 import { BoardView, useBoardView, ViewToggle } from '../components/BoardView';
 import { DRAW_FROM, LEVELS, useGame, type Setup } from '../game/useGame';
 import { BOT_ELO } from '../../../shared/elo';
@@ -37,9 +39,15 @@ function EvalBar({ score, mate, flipped }: { score: number; mate: number; flippe
 // Score de la série contre chaque niveau de l'IA, tant que la page reste ouverte.
 const series = new Map<number, [number, number]>();
 
-export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; onNewGame: () => void; onRematch: () => void; onHome: () => void }) {
+export function Game({ setup, onNewGame, onRematch, onHome, onNextLevel, onOpenBook }: {
+  setup: Setup; onNewGame: () => void; onRematch: () => void; onHome: () => void;
+  onNextLevel?: () => void; onOpenBook?: (id: string) => void;
+}) {
   const g = useGame(setup);
   const profile = useProfile();
+  const lang = useLang() as BookLang;
+  // ce qui était déjà ouvert avant la partie, pour fêter ce que la victoire débloque
+  const [beatenBefore] = useState(() => (profile.beaten ?? []).includes(setup.level));
   const session = useSession();
   const look = useCosmetics();
   const [flipped, setFlipped] = useState(setup.mode === 'ai' && setup.color === 'b');
@@ -72,6 +80,13 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
   const nameOf = (c: 'w' | 'b') =>
     setup.mode === 'ai' ? (c === setup.color ? profile.name : aiName) : c === 'w' ? 'Blancs' : 'Noirs';
   const avatarOf = (c: 'w' | 'b') => (setup.mode === 'ai' && c !== setup.color ? '🤖' : c === 'w' ? '♔' : '♚');
+  // Après une partie contre l'IA (pas contre un bot de la partie rapide) : le chemin des niveaux
+  const ladder = setup.mode === 'ai' && !setup.bot;
+  const nextLevel = setup.level < LEVELS.length - 1 ? setup.level + 1 : null;
+  const levelBook = BOOKS.find((b) => b.level === setup.level);
+  const nowBeaten = (profile.beaten ?? []).includes(setup.level);
+  const newBook = g.result?.win && levelBook && nowBeaten && !beatenBefore ? levelBook : null;
+  const helpedBook = g.result?.win && g.result.helped && levelBook && !nowBeaten ? levelBook : null;
   const eloOf = (c: 'w' | 'b') => (setup.mode !== 'ai' ? null : c !== setup.color ? BOT_ELO[setup.level] : session?.user.aiElo ?? null);
   const running = (c: 'w' | 'b') => !g.result && g.moves.length > 0 && g.state!.turn === c;
 
@@ -188,10 +203,30 @@ export function Game({ setup, onNewGame, onRematch, onHome }: { setup: Setup; on
               </div>
             )}
             {g.result.elo && <p className="muted">{g.result.elo.rated ? `Ton Elo : ${g.result.elo.elo}` : `Partie non classée, ton Elo reste à ${g.result.elo.elo}`}</p>}
+            {ladder && <LevelPath level={setup.level} beaten={profile.beaten ?? []} won={!!g.result.win} />}
+            {ladder && newBook && (
+              <div className="unlock-card">
+                <span className="uc-icon">{newBook.icon}</span>
+                <span className="uc-text"><b>Nouveau livre ouvert !</b><small>« {newBook.title[lang]} »</small></span>
+                {onOpenBook && <button className="btn btn-gold" onClick={() => onOpenBook(newBook.id)}>Lire</button>}
+              </div>
+            )}
+            {ladder && helpedBook && (
+              <div className="unlock-card soft">
+                <span className="uc-icon">🔒</span>
+                <span className="uc-text"><small>{t('Gagne sans conseil ni coup annulé pour ouvrir le livre « {title} ».', { title: helpedBook.title[lang] })}</small></span>
+              </div>
+            )}
+            {ladder && g.result.win && setup.level === LEVELS.length - 1 && <p className="all-beaten">🏅 Tu as battu le dernier niveau de l&apos;IA !</p>}
+            {ladder && g.result.win && nextLevel !== null && onNextLevel && (
+              <button className="btn btn-gold next-level" onClick={onNextLevel}>
+                {t('Niveau suivant : IA {level}', { level: t(LEVELS[nextLevel]) })} <span className="arrow-fwd">➜</span>
+              </button>
+            )}
             <div className="dialog-buttons">
               <button className="btn" onClick={() => setHideResult(true)}>Voir la partie</button>
               <button className="btn btn-violet" onClick={() => { setHideResult(true); setCoachStart((n) => n + 1); }}>🎓 Analyse du coach</button>
-              <button className="btn btn-gold" onClick={onRematch}>↻ Revanche</button>
+              <button className={`btn ${ladder && g.result.win && nextLevel !== null ? '' : 'btn-gold'}`} onClick={onRematch}>↻ Revanche</button>
             </div>
             <button className="auth-later" onClick={onHome}>Retour à l&apos;accueil</button>
           </div>

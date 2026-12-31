@@ -30,6 +30,7 @@ export interface Result {
   xp: number;
   outcome: 'win' | 'loss' | 'draw';   // pour la musique de fin (à deux, un gagnant suffit)
   elo?: EloChange;        // donné par le serveur, un peu après la fin
+  helped?: boolean;       // conseil ou coup annulé pendant la partie
 }
 
 export { AI_LEVELS as LEVELS } from '../../../shared/elo';
@@ -88,7 +89,7 @@ export function useGame(setup: Setup) {
     // un mat de la partie devient un puzzle « tiré de tes parties »
     if (winner && engine?.gameState(played).status === 'checkmate') saveOwnPuzzle(played);
     const outcome = winner === null ? 'draw' : win === false ? 'loss' : 'win';
-    setResult({ title, text, win, outcome, coins, xp: setup.mode === 'ai' ? xp : 0 });
+    setResult({ title, text, win, outcome, coins, xp: setup.mode === 'ai' ? xp : 0, helped: usedHelp.current });
   }, [setup, engine]);
 
   // Fin de partie selon les règles

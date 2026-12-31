@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { takePendingBook } from '../store/nav';
 import { t, useLang } from '../i18n';
 import { useProfile } from '../store/profile';
 import { THEMES } from '../store/theme';
@@ -10,9 +11,13 @@ import './Library.css';
 export function Library({ onPlayLevel }: { onPlayLevel?: (level: number) => void }) {
   const p = useProfile();
   const lang = useLang() as BookLang;
-  const [open, setOpen] = useState<ThemeBook | null>(null);
   const beaten = p.beaten ?? [];
   const unlocked = (b: ThemeBook) => b.level === null || beaten.includes(b.level);
+  const [open, setOpen] = useState<ThemeBook | null>(() => {
+    const id = takePendingBook();
+    const b = BOOKS.find((x) => x.id === id);
+    return b && unlocked(b) ? b : null;
+  });
 
   if (open) return <BookView book={open} lang={lang} onBack={() => setOpen(null)} />;
   return (

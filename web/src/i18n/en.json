@@ -968,5 +968,10 @@
 "Étoiles filantes": "Shooting stars",
 "Des étoiles bleues jaillissent à chaque coup. Seulement à la roue.": "Blue stars burst out with every move. Wheel only.",
 "Galaxie": "Galaxy",
-"Un cadre cosmique qui tourne lentement. Seulement à la roue.": "A cosmic frame that slowly turns. Wheel only."
+"Un cadre cosmique qui tourne lentement. Seulement à la roue.": "A cosmic frame that slowly turns. Wheel only.",
+"Niveau suivant : IA {level}": "Next level: {level} AI",
+"Nouveau livre ouvert !": "New book unlocked!",
+"Gagne sans conseil ni coup annulé pour ouvrir le livre « {title} ».": "Win without hints or undone moves to unlock the book “{title}”.",
+"Tu as battu le dernier niveau de l’IA !": "You beat the last AI level!",
+"Tu as battu le dernier niveau de l'IA !": "You beat the last AI level!"
 }

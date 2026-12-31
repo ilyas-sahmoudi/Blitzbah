@@ -27,7 +27,7 @@ import { refreshAccount, useSession } from './store/auth';
 import { t, useLang } from './i18n';
 import { clearInvite, connectLobby, declineInvite, disconnectLobby, joinQueue, leaveQueue, onMatch, useLobby } from './store/online';
 import { itemById } from './store/shop';
-import { setMoreView } from './store/nav';
+import { setMoreView, setPendingBook } from './store/nav';
 import './pages/Ranking.css';
 
 type Current = { kind: 'ai'; setup: Setup; id: number } | { kind: 'online'; setup: OnlineSetup; id: number };
@@ -120,7 +120,9 @@ export function App() {
     <>
       <TopBar tab={inGame ? null : tab} onTab={openTab} />
       {inGame && game?.kind === 'ai' ? (
-        <Game key={game.id} setup={game.setup} onRematch={() => startAI(rematchOf(game.setup))} onNewGame={() => setChoosing('ai')} onHome={() => openTab('home')} />
+        <Game key={game.id} setup={game.setup} onRematch={() => startAI(rematchOf(game.setup))} onNewGame={() => setChoosing('ai')} onHome={() => openTab('home')}
+              onNextLevel={() => startAI({ ...game.setup, level: game.setup.level + 1 })}
+              onOpenBook={(id) => { setPendingBook(id); setMoreView('library'); openTab('more'); }} />
       ) : inGame && game?.kind === 'online' ? (
         <OnlineGame key={game.id} setup={game.setup} onNewGame={() => setChoosing('online')} onHome={() => openTab('home')} />
       ) : tab === 'home' ? (

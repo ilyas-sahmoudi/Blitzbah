@@ -1,0 +1,32 @@
+/* Chemin des niveaux dans la fenêtre de fin de partie */
+.level-path { display: flex; align-items: flex-start; justify-content: center; width: 100%; padding: 6px 0 2px; }
+.lp-step { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0;
+  animation: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.lp-line { position: absolute; top: 15px; inset-inline-end: 50%; width: 100%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); z-index: 0; }
+.lp-line.lit { background: linear-gradient(90deg, var(--gold-dark), var(--gold)); }
+.lp-dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  background: var(--bg-1, #15171f); border: 2px solid rgba(255, 255, 255, 0.18); color: rgba(255, 255, 255, 0.6); transition: transform 0.3s; }
+.lp-step.done .lp-dot { background: linear-gradient(135deg, var(--gold-dark), var(--gold)); border-color: var(--gold-2); color: #1a1205; }
+.lp-step.current .lp-dot { transform: scale(1.15); box-shadow: 0 0 0 4px color-mix(in srgb, var(--gold) 30%, transparent); border-color: var(--gold-2); color: #fff; }
+.lp-step.current.done .lp-dot { color: #1a1205; }
+.lp-step.next .lp-dot { border-color: var(--gold); color: var(--gold-2); animation: lp-glow 1.6s ease-in-out infinite; }
+@keyframes lp-glow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--gold) 18%, transparent), 0 0 18px color-mix(in srgb, var(--gold) 55%, transparent); } }
+.lp-book { position: absolute; top: -9px; inset-inline-end: -9px; font-style: normal; font-size: 13px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.lp-name { font-size: 11px; font-weight: 700; white-space: nowrap; opacity: 0.85; }
+.lp-step.next .lp-name { color: var(--gold-2); }
+
+/* Ce que la victoire ouvre : niveau suivant, livre */
+.unlock-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border-radius: 14px; text-align: start;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--gold) 22%, transparent), rgba(255, 255, 255, 0.03));
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); animation: rise-in 0.45s 0.25s both; }
+.unlock-card .uc-icon { font-size: 30px; animation: trophy-pop 0.5s 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.unlock-card .uc-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.unlock-card .uc-text b { font-size: 15px; }
+.unlock-card .uc-text small { opacity: 0.8; }
+.unlock-card.soft { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); }
+.btn.next-level { width: 100%; font-size: 17px; padding: 12px 18px; position: relative; overflow: hidden; animation: rise-in 0.45s 0.15s both; }
+.btn.next-level::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+  animation: pp-shine 2.8s ease-in-out infinite; }
+@media (max-width: 420px) { .lp-dot { width: 26px; height: 26px; font-size: 12px; } .lp-line { top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .lp-step, .lp-step.next .lp-dot, .unlock-card, .unlock-card .uc-icon, .btn.next-level, .btn.next-level::after { animation: none; } }
+[dir='rtl'] .arrow-fwd { display: inline-block; transform: scaleX(-1); }
