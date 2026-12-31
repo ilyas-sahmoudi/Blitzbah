@@ -30,3 +30,24 @@ export async function act(action: Action, proof: Record<string, unknown> = {}): 
     return null;
   }
 }
+
+// Roue de la chance : seulement avec un compte, le tirage se fait sur le serveur.
+export type SpinResult = { segment: number; item?: string; coins?: number };
+export async function spinWheel(paid: boolean): Promise<SpinResult | null> {
+  const session = getSession();
+  if (!session) { toast('Connecte-toi pour tourner la roue.', 'error'); return null; }
+  try {
+    const r = await call<{ profile: Partial<Profile>; spin: SpinResult }>('/act', { method: 'POST', body: JSON.stringify({ type: 'spin', paid }) });
+    // le profil est mis à jour à la fin de l'animation (le lot reste une surprise)
+    pendingSpinProfile = { ...r.profile, name: session.user.name };
+    return r.spin;
+  } catch (e) {
+    toast((e as Error).message, 'error');
+    return null;
+  }
+}
+let pendingSpinProfile: Partial<Profile> | null = null;
+export function revealSpin() {
+  if (pendingSpinProfile) replaceProfile(pendingSpinProfile);
+  pendingSpinProfile = null;
+}

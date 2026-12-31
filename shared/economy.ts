@@ -1,6 +1,6 @@
 // Règles de l'économie du jeu : jetons, gemmes, XP, achats, missions, trophées.
 // Le même code tourne dans le navigateur (invité) et sur le serveur (compte), où il fait foi.
-import { DEFAULT_EQUIPPED, findItem, priceOf } from './catalog';
+import { DEFAULT_EQUIPPED, ITEMS, findItem, priceOf, type Rarity } from './catalog';
 
 export type Stat = 'games' | 'wins' | 'aiWins' | 'hardWins' | 'onlineGames' | 'onlineWins' | 'puzzles' | 'rushBest' | 'moves' | 'aiLevels';
 type Counts = Partial<Record<Stat, number>>;
@@ -23,6 +23,7 @@ export interface Wallet {
   gift?: { last: string; streak: number };     // cadeau du jour : dernier jour récupéré et série (1 à 7)
   welcome?: string;                            // bonus de bienvenue du compte déjà donné (date)
   beaten?: number[];                           // Défi des 7 IA : niveaux battus (victoire prouvée, sans aide)
+  spin?: { last: string };                     // roue : jour du dernier tour gratuit
 }
 
 export interface Mission { id: string; text: string; stat: Stat; goal: number; coins: number; gems?: number; xp: number }
@@ -141,13 +142,55 @@ export type Action =
   | { type: 'rush-start' }
   | { type: 'rush-end' }
   | { type: 'own-puzzle'; moves: string[] }
-  | { type: 'daily-gift' };
+  | { type: 'daily-gift' }
+  | { type: 'spin'; paid: boolean; segment: number; item?: string; coins?: number };
 
 export interface Outcome { wallet: Wallet; error?: string; gain?: { coins: number; gems: number; xp: number }; events: string[] }
 
 export function owns(w: Wallet, id: string) {
   const it = findItem(id);
-  return !!it && (it.price === 0 || w.owned.includes(id));
+  if (!it) return false;
+  // objets réservés (logo des admins) et objets de la roue : seulement s'ils sont dans l'inventaire
+  if (it.admin || it.spinOnly) return w.owned.includes(id);
+  return it.price === 0 || w.owned.includes(id);
+}
+
+// ---------- Roue de la chance ----------
+// Un tour gratuit par jour, puis SPIN_COST jetons le tour. Elle ne donne que des objets du jeu
+// (styles de pièces, effets de coup, cadres), jamais d'argent réel. Le tirage se fait sur le serveur.
+export const SPIN_COST = 150;
+export const SPIN_SEGMENTS: Rarity[] = ['commun', 'rare', 'commun', 'épique', 'rare', 'commun', 'légendaire', 'rare'];
+const SPIN_WEIGHTS: [Rarity, number][] = [['commun', 45], ['rare', 32], ['épique', 17], ['légendaire', 6]];
+const SPIN_CATS = ['pieces', 'effect', 'frame'];
+export const SPIN_CONSOLATION = 120;   // tout est déjà gagné : des jetons à la place
+
+export function spinFree(w: Pick<Wallet, 'spin'>, now = new Date()) {
+  return w.spin?.last !== dayKey(now);
+}
+
+// Objets encore à gagner pour une rareté
+export function spinPool(w: Wallet, rarity: Rarity) {
+  return ITEMS.filter((i) => SPIN_CATS.includes(i.cat) && i.rarity === rarity && !i.admin && (i.spinOnly || i.price > 0) && !owns(w, i.id));
+}
+
+// Tirage : une rareté selon les poids, puis un objet pas encore possédé de cette rareté.
+export function pickSpin(w: Wallet, rand: () => number): { segment: number; item?: string; coins?: number } {
+  let r = rand() * SPIN_WEIGHTS.reduce((s, [, n]) => s + n, 0);
+  let rarity: Rarity = 'commun';
+  for (const [k, n] of SPIN_WEIGHTS) { if (r < n) { rarity = k; break; } r -= n; }
+  // rien à gagner dans cette rareté : on essaie les autres, de la plus proche à la plus lointaine
+  const order = SPIN_WEIGHTS.map(([k]) => k);
+  const at = order.indexOf(rarity);
+  const tries = [...order].sort((a, b) => Math.abs(order.indexOf(a) - at) - Math.abs(order.indexOf(b) - at));
+  for (const k of tries) {
+    const pool = spinPool(w, k);
+    if (pool.length) {
+      const item = pool[Math.floor(rand() * pool.length)];
+      const segs = SPIN_SEGMENTS.map((x, i) => (x === k ? i : -1)).filter((i) => i >= 0);
+      return { segment: segs[Math.floor(rand() * segs.length)], item: item.id };
+    }
+  }
+  return { segment: 0, coins: SPIN_CONSOLATION };
 }
 
 export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
@@ -173,6 +216,7 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
     case 'buy': {
       const item = findItem(a.item);
       if (!item) return fail('Objet inconnu.');
+      if (item.admin || item.spinOnly) return fail('Cet objet ne se vend pas.');
       if (owns(w, item.id)) return fail('Tu as déjà cet objet.');
       const price = priceOf(item);
       if (w[item.currency] < price) return fail('Pas assez de ' + (item.currency === 'coins' ? 'jetons.' : 'gemmes.'));
@@ -264,6 +308,19 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
       w = { ...w, gift: { last: dayKey(now), streak: st.day } };
       break;
     }
+    case 'spin': {
+      if (!a.paid && !spinFree(w, now)) return fail('Tour gratuit déjà utilisé aujourd\u2019hui.');
+      if (a.paid && w.coins < SPIN_COST) return fail('Pas assez de jetons.');
+      if (a.paid) w = { ...w, coins: w.coins - SPIN_COST };
+      else w = { ...w, spin: { last: dayKey(now) } };
+      if (a.item) {
+        const it = findItem(a.item);
+        if (!it || !SPIN_CATS.includes(it.cat) || it.admin) return fail('Objet inconnu.');
+        if (!w.owned.includes(it.id)) w = { ...w, owned: [...w.owned, it.id] };
+        events.push(`🎡 Gagné à la roue : ${it.name}`);
+      } else give({ coins: a.coins ?? 0 });
+      break;
+    }
     case 'own-puzzle': {
       const p = { id: 'own-' + now.getTime(), mate: 1, moves: a.moves.slice(0, -1), solution: a.moves.slice(-1), own: true };
       w = { ...w, myPuzzles: [p, ...(w.myPuzzles ?? [])].slice(0, 30) };
@@ -276,11 +333,11 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
 // Profil d'invité accepté à l'inscription : on plafonne, pour éviter les jetons « fabriqués ».
 export function sanitizeGuest(raw: Partial<Wallet> | null | undefined): Wallet {
   const num = (v: unknown, max: number, def: number) => (typeof v === 'number' && v >= 0 ? Math.min(Math.floor(v), max) : def);
-  const owned = Array.isArray(raw?.owned) ? raw!.owned.filter((id) => { const it = typeof id === 'string' ? findItem(id) : undefined; return !!it && it.currency === 'coins' && it.price <= 300; }).slice(0, 3) : [];
+  const owned = Array.isArray(raw?.owned) ? raw!.owned.filter((id) => { const it = typeof id === 'string' ? findItem(id) : undefined; return !!it && !it.admin && !it.spinOnly && it.currency === 'coins' && it.price <= 300; }).slice(0, 3) : [];
   const equipped: Record<string, string> = { ...DEFAULT_EQUIPPED };
   for (const [cat, id] of Object.entries(raw?.equipped ?? {})) {
     const it = findItem(id);
-    if (it && it.cat === cat && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
+    if (it && it.cat === cat && !it.admin && !it.spinOnly && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
   }
   // le cadeau déjà récupéré en invité suit le joueur : pas de deuxième cadeau le même jour
   const g = raw?.gift;

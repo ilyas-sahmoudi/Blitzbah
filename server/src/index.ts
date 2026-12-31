@@ -1,12 +1,13 @@
 // API des comptes Blitzbah : inscription, connexion (email ou Google) et sauvegarde du profil.
-import { apply, newWallet, sanitizeGuest, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
-import { ITEMS } from '../../shared/catalog';
+import { apply, newWallet, pickSpin, sanitizeGuest, TROPHIES, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
+import { ITEMS, findItem } from '../../shared/catalog';
 import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
 import puzzlesData from '../../web/public/puzzles.json';
 import { engine } from './engine';
 import { Lobby, newCode } from './lobby';
 import { GameRoom, type Player } from './room';
 import { HttpError } from './http';
+import { adminIds, avatarFor, DEFAULT_AVATAR } from './cosmetics';
 import {
   adminReportAction, adminReports, block, blockedEither, chatMessages, chatOverview, chatRead, chatSend, clanCreate,
   clanJoin, clanKick, clanLeave, clanMine, clanPointsForAi, clanPromote, clanRanking, clanSearch, clanUpdate, report, unblock,
@@ -70,14 +71,14 @@ function cleanEmail(v: unknown) {
   return email;
 }
 // Pseudos réservés : personne ne peut se faire passer pour l'équipe du jeu ou pour l'IA.
-const RESERVED = ['admin', 'administrateur', 'moderateur', 'support', 'shmd', 'shmdchess', 'systeme', 'invite', 'joueur', 'ia', 'bot', 'joueursupprime'];
+const RESERVED = ['admin', 'administrateur', 'moderateur', 'support', 'shmd', 'shmdchess', 'blitzbah', 'systeme', 'invite', 'joueur', 'ia', 'bot', 'joueursupprime'];
 const squash = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[ _.-]/g, '');
 function cleanName(v: unknown) {
   const name = String(v ?? '').trim().replace(/\s+/g, ' ');
   if (name.length < 3 || name.length > 20) throw new HttpError(400, 'Le pseudo doit faire entre 3 et 20 caractères.');
   if (!/^[\p{L}\p{N} _.-]+$/u.test(name)) throw new HttpError(400, 'Lettres, chiffres, espace, point, tiret ou _ seulement.');
   const s = squash(name);
-  if (RESERVED.includes(s) || s.includes('admin') || s.startsWith('shmd')) throw new HttpError(400, 'Ce pseudo est réservé.');
+  if (RESERVED.includes(s) || s.includes('admin') || s.startsWith('shmd') || s.startsWith('blitzbah')) throw new HttpError(400, 'Ce pseudo est réservé.');
   return name;
 }
 function cleanPassword(v: unknown) {
@@ -397,9 +398,16 @@ function isAdmin(env: Env, u: AdminCheck | null) {
 }
 
 async function adminify(env: Env, userId: string, w: Wallet): Promise<Wallet> {
-  if (!(env.ADMIN_EMAILS ?? '').trim()) return w;
+  // objets réservés aux admins (le logo) : retirés des autres comptes, avatar de départ à la place
+  const plain = (x: Wallet): Wallet => {
+    const owned = x.owned.filter((id) => !findItem(id)?.admin);
+    const av = x.equipped?.avatar;
+    const equipped = av && findItem(av)?.admin ? { ...x.equipped, avatar: DEFAULT_AVATAR } : x.equipped;
+    return { ...x, owned, equipped };
+  };
+  if (!(env.ADMIN_EMAILS ?? '').trim()) return plain(w);
   const u = await env.DB.prepare('SELECT email, google_sub, pass_hash FROM users WHERE id = ?').bind(userId).first<AdminCheck>();
-  if (!isAdmin(env, u)) return w;
+  if (!isAdmin(env, u)) return plain(w);
   return { ...w, coins: UNLIMITED, gems: UNLIMITED, owned: [...new Set([...w.owned, ...ITEMS.map((i) => i.id)])] };
 }
 
@@ -424,6 +432,12 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
     case 'buy': case 'equip': action = { type, item: String(b.item ?? '') }; break;
     case 'claim': action = { type, id: String(b.id ?? '') }; break;
     case 'rush-start': case 'rush-end': case 'daily-gift': action = { type }; break;
+    case 'spin': {
+      // tirage au sort fait ici, jamais par le navigateur
+      const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+      action = { type, paid: !!b.paid, ...pickSpin(await loadWallet(env, userId), rand) };
+      break;
+    }
     case 'game': {
       // le serveur rejoue la partie : seul un vrai mat compte comme victoire
       const { state, line } = await replay(b.moves);
@@ -476,7 +490,33 @@ async function act(env: Env, userId: string, b: Record<string, unknown>) {
   if (out.error) throw new HttpError(400, out.error);
   await saveProfile(env, userId, JSON.stringify(out.wallet));
   const elo = bot ? await saveBotGame(env, userId, bot) : undefined;
-  return { profile: out.wallet, gain: out.gain, events: out.events, elo };
+  const spin = action.type === 'spin' ? { segment: action.segment, item: action.item, coins: action.coins } : undefined;
+  return { profile: out.wallet, gain: out.gain, events: out.events, elo, spin };
+}
+
+// Profil public d'un joueur : seulement ce que tout le monde peut voir (jamais email, téléphone, date de naissance…)
+async function publicProfile(env: Env, id: string) {
+  if (!/^[0-9a-f-]{8,40}$/i.test(id)) throw new HttpError(404, 'Joueur introuvable.');
+  const u = await env.DB.prepare(
+    `SELECT u.id, u.name, u.country, u.created_at, u.elo, u.rated_games, u.games, u.wins, u.ai_elo, u.ai_games, u.ai_wins, p.data,
+            c.name AS clan_name, c.tag AS clan_tag, c.color AS clan_color, c.emblem AS clan_emblem
+       FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+       LEFT JOIN clan_members cm ON cm.user_id = u.id LEFT JOIN clans c ON c.id = cm.clan_id WHERE u.id = ?`,
+  ).bind(id).first<Record<string, unknown>>();
+  if (!u) throw new HttpError(404, 'Joueur introuvable.');
+  let w: Partial<Wallet> = {};
+  try { w = JSON.parse(String(u.data ?? '{}')); } catch { /* profil illisible */ }
+  const total = (w.progress?.total ?? {}) as Record<string, number>;
+  const trophies = TROPHIES.filter((t) => (total[t.stat] ?? 0) >= t.goal).map((t) => ({ id: t.id, icon: t.icon, name: t.name }));
+  const country = typeof u.country === 'string' && /^[A-Z]{2}$/.test(u.country) ? u.country : null;
+  return {
+    id: String(u.id), name: String(u.name), country, since: Number(u.created_at),
+    avatar: avatarFor(w.equipped?.avatar, String(u.id), await adminIds(env)), frame: cosmeticId(w.equipped?.frame, 'frame-') || 'frame-aucun',
+    xp: Number(w.xp ?? 0), badge: Math.min(7, (w.beaten ?? []).length), trophies,
+    online: { elo: Number(u.elo), games: Number(u.games), wins: Number(u.wins), rated: Number(u.rated_games) },
+    ai: { elo: Number(u.ai_elo), games: Number(u.ai_games), wins: Number(u.ai_wins) },
+    clan: u.clan_tag ? { name: String(u.clan_name), tag: String(u.clan_tag), color: String(u.clan_color), emblem: String(u.clan_emblem) } : null,
+  };
 }
 
 // Partie contre l'IA : l'historique la garde et l'Elo bouge (Facile 400, Moyen 800, Difficile 1200, Expert 1600).
@@ -530,8 +570,9 @@ async function playerOf(env: Env, userId: string): Promise<Player> {
   const row = await env.DB.prepare(
     "SELECT u.id, u.name, u.elo, json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?",
   ).bind(userId).first<{ id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
+  const admins = await adminIds(env);
   return { id: row!.id, name: row!.name, elo: row!.elo,
-    avatar: cosmeticId(row!.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(row!.frame, 'frame-') || 'frame-aucun' };
+    avatar: avatarFor(row!.avatar, row!.id, admins), frame: cosmeticId(row!.frame, 'frame-') || 'frame-aucun' };
 }
 
 // Deux classements : 'online' (elo, rated_games, games, wins) et 'ai' (mêmes colonnes préfixées ai_)
@@ -544,9 +585,10 @@ async function leaderboard(env: Env, me: string | null, mode: 'ai' | 'online') {
        FROM users u LEFT JOIN profiles p ON p.user_id = u.id
        LEFT JOIN clan_members cm ON cm.user_id = u.id LEFT JOIN clans c ON c.id = cm.clan_id WHERE u.${c}rated_games > 0 ORDER BY u.${c}elo DESC, u.${c}rated_games DESC LIMIT 50`,
   ).all<{ id: string; name: string; elo: number; games: number; wins: number; avatar: string | null; frame: string | null; badge: number; clan_tag: string | null; clan_color: string | null }>();
+  const admins = await adminIds(env);
   const rows = top.results.map((r, i) => ({ rank: i + 1, id: r.id, name: r.name, elo: r.elo, games: r.games, wins: r.wins, badge: Math.min(7, r.badge || 0),
     clan: r.clan_tag ? { tag: r.clan_tag, color: r.clan_color } : null,
-    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
+    avatar: avatarFor(r.avatar, r.id, admins), frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' }));
   let mine = null;
   if (me) {
     const u = await env.DB.prepare(`SELECT ${c}elo AS elo, ${c}rated_games AS games FROM users WHERE id = ?`).bind(me).first<{ elo: number; games: number }>();
@@ -566,8 +608,9 @@ async function friendsList(env: Env, me: string) {
        LEFT JOIN profiles p ON p.user_id = u.id
       WHERE (f.user_id = ? AND f.status = 'accepted') OR (f.status = 'pending' AND (f.user_id = ? OR f.friend_id = ?))`,
   ).bind(me, me, me, me).all<{ status: string; user_id: string; friend_id: string; id: string; name: string; elo: number; avatar: string | null; frame: string | null }>();
+  const admins = await adminIds(env);
   const card = (r: (typeof rows.results)[number]) => ({ id: r.id, name: r.name, elo: r.elo,
-    avatar: cosmeticId(r.avatar, 'avatar-') || 'avatar-logo', frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' });
+    avatar: avatarFor(r.avatar, r.id, admins), frame: cosmeticId(r.frame, 'frame-') || 'frame-aucun' });
   const friends = rows.results.filter((r) => r.status === 'accepted').map(card);
   const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
   const online: string[] = friends.length
@@ -736,6 +779,8 @@ async function route(env: Env, req: Request, path: string) {
     return leaderboard(env, meId, new URL(req.url).searchParams.get('mode') === 'ai' ? 'ai' : 'online');
   }
 
+  if (m === 'GET' && path.startsWith('/api/players/')) return publicProfile(env, decodeURIComponent(path.slice('/api/players/'.length)));
+
   if (m === 'GET' && path === '/api/clans/ranking') {
     let meId: string | null = null;
     try { meId = (await currentUser(env, req)).id; } catch { /* visiteur */ }
@@ -808,8 +853,10 @@ async function route(env: Env, req: Request, path: string) {
     } else birthday = null;
     const phone = text(b.phone, 20);
     if (phone && !/^\+?[0-9 ().-]{6,20}$/.test(phone)) throw new HttpError(400, 'Numéro de téléphone invalide.');
+    // pays : code ISO à deux lettres (affiché avec son drapeau sur le profil public)
+    const country = /^[A-Z]{2}$/.test(String(b.country ?? '')) ? String(b.country) : text(b.country, 40);
     await env.DB.prepare('UPDATE users SET first_name = ?, gender = ?, birthday = ?, country = ?, city = ?, phone = ?, contact_ok = ?, bio = ? WHERE id = ?')
-      .bind(text(b.firstName, 40), gender, birthday, text(b.country, 40), text(b.city, 40), phone, b.contactOk ? 1 : 0, text(b.bio, 160), me.id).run();
+      .bind(text(b.firstName, 40), gender, birthday, country, text(b.city, 40), phone, b.contactOk ? 1 : 0, text(b.bio, 160), me.id).run();
     return account(env, me.id);
   }
   if (m === 'PUT' && path === '/api/name') {

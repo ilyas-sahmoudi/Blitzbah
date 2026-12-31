@@ -71,3 +71,16 @@
 .logo-badge-in { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(circle at 30% 30%, var(--violet-2), var(--violet)); }
 .logo-badge .crest-logo { display: block; width: 72%; height: 72%; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+
+/* --- Objets de la roue --- */
+.fx-stars i { position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px;
+  background: radial-gradient(circle, #ffffff, #7fe3ff 55%, #2b7bff);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 4px #7fe3ff); animation: star-shoot 0.9s ease-out forwards; transform: rotate(var(--a)); }
+@keyframes star-shoot { from { transform: rotate(var(--a)) translateY(0) scale(1.1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-150%) scale(0.2) rotate(140deg); opacity: 0; } }
+.av.frame-galaxy { background: conic-gradient(from 0deg, #1b0b3d, #3b2bd9, #00c2ff, #9b5cff, #ff4fd8, #1b0b3d);
+  animation: galaxy-spin 6s linear infinite; box-shadow: 0 0 14px rgba(120, 90, 255, 0.6); }
+.av.frame-galaxy .av-inner { animation: galaxy-spin 6s linear infinite reverse; }
+@keyframes galaxy-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .av.frame-galaxy, .av.frame-galaxy .av-inner { animation: none; } }

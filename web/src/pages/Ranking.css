@@ -97,3 +97,8 @@
 .my-rank-card > .btn { margin: 0 18px 14px; }
 .clan-rules { font-size: 13px; text-align: center; margin: 4px 0 0; }
 @media (max-width: 560px) { .lb-modes button { padding: 10px 4px; font-size: 13px; } }
+.lb-row.clickable { cursor: pointer; transition: background 0.2s, transform 0.2s; }
+.lb-row.clickable:hover { background: rgba(255, 255, 255, 0.06); transform: translateX(3px); }
+[dir='rtl'] .lb-row.clickable:hover { transform: translateX(-3px); }
+.clickable-name { cursor: pointer; }
+.clickable-name:hover > span:first-child, b.clickable-name:hover { text-decoration: underline; text-underline-offset: 3px; }

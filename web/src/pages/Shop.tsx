@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
-import { Avatar } from '../components/Avatar';
 import { BookReader } from '../components/Book';
+import { Preview } from '../components/ItemPreview';
 import { toast } from '../components/Toast';
+import { takeShopView, type ShopView } from '../store/nav';
 import { useProfile } from '../store/profile';
 import {
-  buy, CATEGORIES, dailyDeal, equip, ITEMS, itemById, owns, priceOf, useCosmetics,
+  buy, CATEGORIES, dailyDeal, equip, ITEMS, itemById, owns, priceOf,
   type Category, type Item,
 } from '../store/shop';
 import '../styles/cosmetics.css';
@@ -28,75 +29,6 @@ function untilMidnight() {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
-// Petit plateau d'aperçu (2 × 2 ou 4 × 4 cases)
-function MiniBoard({ item }: { item: Item }) {
-  const look = useCosmetics();
-  const board = item.board ?? look.board;
-  const pieces = item.pieces ?? look.pieces;
-  const size = item.cat === 'board' ? 4 : 2;
-  const layout: Record<number, string> = size === 4 ? { 1: 'bQ', 6: 'bN', 9: 'wN', 14: 'wK' } : { 0: 'bQ', 1: 'bN', 2: 'wN', 3: 'wK' };
-  return (
-    <div className="mini-board" style={{ gridTemplateColumns: `repeat(${size}, 1fr)`, borderColor: board.rim,
-      background: `linear-gradient(160deg, ${board.frame[0]}, ${board.frame[1]})` }}>
-      {Array.from({ length: size * size }, (_, i) => {
-        const light = (Math.floor(i / size) + i) % 2 === 0;
-        const code = layout[i];
-        return (
-          <span key={i} style={{ background: light ? board.light : board.dark }}>
-            {code && <img src={`/pieces/${code}.svg`} alt="" style={{ filter: (code[0] === 'w' ? pieces.w2d : pieces.b2d) || undefined }} />}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-function EffectPreview({ item }: { item: Item }) {
-  const look = useCosmetics();
-  const [n, setN] = useState(0);
-  useEffect(() => { const id = setInterval(() => setN((x) => x + 1), 1400); return () => clearInterval(id); }, []);
-  return (
-    <div className="fx-preview" style={{ background: look.board.dark }}>
-      <img src="/pieces/wN.svg" alt="" style={{ filter: look.pieces.w2d || undefined }} />
-      {item.effect !== 'none' && (
-        <span key={n} className={`fx fx-${item.effect}`}>
-          {(item.effect === 'sparks' || item.effect === 'petals') && [...Array(10)].map((_, k) => <i key={k} style={{ ['--a' as string]: `${k * 36}deg` }} />)}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function VictoryPreview({ item }: { item: Item }) {
-  const n = item.effect === 'fireworks' ? 4 : item.effect === 'hearts' ? 14 : 24;
-  return (
-    <div className="victory-preview">
-      <span className="trophy">🏆</span>
-      {item.effect !== 'none' && (
-        <div className={`victory-fx inbox ${item.effect}`}>
-          {Array.from({ length: n }, (_, i) => (
-            <i key={i} style={{ left: `${(i * 41) % 100}%`, top: item.effect === 'fireworks' ? `${10 + ((i * 29) % 40)}%` : undefined,
-              animationDelay: `${(i % 8) * (item.effect === 'confetti' ? 0.18 : 0.4)}s`, ['--hue' as string]: `${(i * 53) % 360}` }} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function Preview({ item, big = false }: { item: Item; big?: boolean }) {
-  const look = useCosmetics();
-  const size = big ? 110 : 76;
-  switch (item.cat) {
-    case 'board': case 'pieces': return <MiniBoard item={item} />;
-    case 'avatar': return <Avatar emoji={item.avatar!} frame={look.frame} size={size} />;
-    case 'frame': return <Avatar emoji={look.avatar} frame={item.frame} size={size} />;
-    case 'effect': return <EffectPreview item={item} />;
-    case 'victory': return <VictoryPreview item={item} />;
-    case 'book': return <span className="book-cover">♞</span>;
-  }
-}
-
 function Price({ item }: { item: Item }) {
   const price = priceOf(item);
   const old = item.oldPrice ?? (price !== item.price ? item.price : undefined);
@@ -108,7 +40,10 @@ function Price({ item }: { item: Item }) {
   );
 }
 
-function ItemCard({ item, onOpen, onRead }: { item: Item; onOpen: () => void; onRead: () => void }) {
+// Objets qu'on ne peut pas acheter : réservés aux admins, ou à gagner à la roue
+const visible = (p: ReturnType<typeof useProfile>, i: Item) => !i.admin || owns(p, i.id);
+
+function ItemCard({ item, onOpen, onRead, onSpin }: { item: Item; onOpen: () => void; onRead: () => void; onSpin: () => void }) {
   const p = useProfile();
   const mine = owns(p, item.id);
   const equipped = p.equipped[item.cat] === item.id;
@@ -129,6 +64,8 @@ function ItemCard({ item, onOpen, onRead }: { item: Item; onOpen: () => void; on
           <span className="equipped-label">✓ Équipé</span>
         ) : mine ? (
           <button className="btn btn-violet" onClick={() => { equip(item); toast(t('« {name} » équipé', { name: t(item.name) }), 'ok'); }}>Équiper</button>
+        ) : item.spinOnly ? (
+          <button className="btn spin-only" onClick={onSpin}>🎡 À la roue</button>
         ) : (
           <button className="btn btn-gold buy" onClick={onOpen}><Price item={item} /></button>
         )}
@@ -137,7 +74,7 @@ function ItemCard({ item, onOpen, onRead }: { item: Item; onOpen: () => void; on
   );
 }
 
-function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
+function BuyDialog({ item, onClose, onSpin }: { item: Item; onClose: () => void; onSpin: () => void }) {
   const p = useProfile();
   const price = priceOf(item);
   const balance = p[item.currency];
@@ -153,7 +90,15 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
         <div className="buy-preview"><Preview item={item} big /></div>
         <h2>{item.name}</h2>
         <p className="muted">{item.desc}</p>
-        {mine ? (
+        {!mine && item.spinOnly ? (
+          <>
+            <p className="missing spin-note">🎡 Cet objet ne se vend pas : il se gagne seulement à la roue de la chance.</p>
+            <div className="dialog-buttons">
+              <button className="btn" onClick={onClose}>Fermer</button>
+              <button className="btn btn-gold" onClick={() => { onClose(); onSpin(); }}>Aller à la roue</button>
+            </div>
+          </>
+        ) : mine ? (
           <div className="dialog-buttons">
             <button className="btn" onClick={onClose}>Fermer</button>
             {p.equipped[item.cat] !== item.id && item.cat !== 'book' &&
@@ -182,7 +127,48 @@ function BuyDialog({ item, onClose }: { item: Item; onClose: () => void }) {
   );
 }
 
-export function Shop() {
+// Achats en argent réel : visibles mais fermés, à part des objets du jeu
+function Premium({ onBack }: { onBack: () => void }) {
+  return (
+    <section className="premium">
+      <div className="premium-head">
+        <button className="btn" onClick={onBack}>← Objets</button>
+        <h2>🔒 Achats</h2>
+        <span className="soon-pill">Bientôt disponible</span>
+      </div>
+      <div className="premium-pass panel locked">
+        <span className="lock-badge">🔒</span>
+        <div className="pass-art">👑</div>
+        <div>
+          <h3>Pass Blitzbah</h3>
+          <p className="muted">Un tour de roue en plus chaque jour, un cadre exclusif et le double de jetons sur les missions.</p>
+        </div>
+        <button className="btn btn-gold" disabled title="Le paiement arrive bientôt">Bientôt</button>
+      </div>
+      <div className="packs-grid">
+        {PACKS.map((pk, i) => (
+          <div key={pk.gems} className={`pack panel locked ${pk.best ? 'best' : ''}`} style={{ animationDelay: `${i * 60}ms` }}>
+            {pk.tag && <span className="ribbon">{pk.tag}</span>}
+            <span className="lock-badge">🔒</span>
+            <span className="pack-icon">{pk.icon}</span>
+            <b>{pk.gems} 💎</b>
+            {pk.bonus && <small className="bonus">+{pk.bonus} % offerts</small>}
+            <button className="btn btn-gold" disabled title="Le paiement arrive bientôt">{pk.price}</button>
+          </div>
+        ))}
+      </div>
+      <p className="muted packs-note">🔒 Le paiement sécurisé n&apos;est pas encore ouvert, et rien ne sera jamais obligatoire : tout ce qui compte pour gagner se gagne en jouant.</p>
+    </section>
+  );
+}
+
+export function Shop({ onSpin }: { onSpin: () => void }) {
+  const [view, setView] = useState<ShopView>(() => takeShopView());
+  useEffect(() => {
+    const on = (e: Event) => { setView((e as CustomEvent<ShopView>).detail); takeShopView(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    window.addEventListener('blitz-shop-view', on);
+    return () => window.removeEventListener('blitz-shop-view', on);
+  }, []);
   const [cat, setCat] = useState<Category>('board');
   const [open, setOpen] = useState<Item | null>(null);
   const [reading, setReading] = useState(false);
@@ -191,11 +177,16 @@ export function Shop() {
   useEffect(() => { const id = setInterval(() => setClock(untilMidnight()), 30000); return () => clearInterval(id); }, []);
   const deal = dailyDeal();
   const novelty = itemById('board-amethyste');
-  const items = ITEMS.filter((i) => i.cat === cat);
-  const ownedCount = (c: Category) => ITEMS.filter((i) => i.cat === c && owns(p, i.id)).length;
+  const items = ITEMS.filter((i) => i.cat === cat && visible(p, i));
+  const ownedCount = (c: Category) => ITEMS.filter((i) => i.cat === c && visible(p, i) && owns(p, i.id)).length;
 
+  if (view === 'premium') return <main className="shop"><Premium onBack={() => setView('items')} /></main>;
   return (
     <main className="shop">
+      <nav className="shop-switch">
+        <button className="active">🛍️ Objets du jeu</button>
+        <button onClick={() => setView('premium')}>🔒 Achats</button>
+      </nav>
       <section className="shop-hero">
         <div className="hero-card deal panel" onClick={() => setOpen(deal.item)}>
           <div className="hero-text">
@@ -217,41 +208,22 @@ export function Shop() {
         </div>
       </section>
 
-      <section id="packs" className="packs">
-        <div className="packs-head">
-          <h2>💎 Packs de gemmes</h2>
-          <span className="soon-pill">Bientôt disponible</span>
-        </div>
-        <div className="packs-grid">
-          {PACKS.map((pk) => (
-            <div key={pk.gems} className={`pack panel ${pk.best ? 'best' : ''}`}>
-              {pk.tag && <span className="ribbon">{pk.tag}</span>}
-              <span className="pack-icon">{pk.icon}</span>
-              <b>{pk.gems} 💎</b>
-              {pk.bonus && <small className="bonus">+{pk.bonus} % offerts</small>}
-              <button className="btn btn-gold" disabled title="Le paiement arrive bientôt">{pk.price}</button>
-            </div>
-          ))}
-        </div>
-        <p className="muted packs-note">🔒 Le paiement sécurisé n&apos;est pas encore ouvert. En attendant, gagne des gemmes avec les missions, les trophées et le puzzle du jour.</p>
-      </section>
-
       <nav className="shop-cats">
         {CATEGORIES.map((c) => (
           <button key={c.id} className={`cat ${cat === c.id ? 'active' : ''}`} onClick={() => setCat(c.id)}>
             <span>{c.icon}</span> {c.label}
-            <small>{ownedCount(c.id)}/{ITEMS.filter((i) => i.cat === c.id).length}</small>
+            <small>{ownedCount(c.id)}/{ITEMS.filter((i) => i.cat === c.id && visible(p, i)).length}</small>
           </button>
         ))}
       </nav>
 
       <section className="shop-grid">
-        {items.map((i) => <ItemCard key={i.id} item={i} onOpen={() => setOpen(i)} onRead={() => setReading(true)} />)}
+        {items.map((i) => <ItemCard key={i.id} item={i} onOpen={() => setOpen(i)} onRead={() => setReading(true)} onSpin={onSpin} />)}
       </section>
 
-      <p className="shop-note muted">Tout s&apos;achète avec les jetons et les gemmes gagnés en jouant. Rien n&apos;est payant pour l&apos;instant.</p>
+      <p className="shop-note muted">Tout s&apos;achète avec les jetons et les gemmes gagnés en jouant. Les objets marqués 🎡 se gagnent à la roue.</p>
 
-      {open && <BuyDialog item={open} onClose={() => setOpen(null)} />}
+      {open && <BuyDialog item={open} onClose={() => setOpen(null)} onSpin={onSpin} />}
       {reading && <BookReader onClose={() => setReading(false)} />}
     </main>
   );

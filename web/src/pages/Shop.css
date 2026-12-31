@@ -112,3 +112,26 @@
 .pack .btn { width: 100%; margin-top: 4px; }
 .packs-note { margin: 0; font-size: 13px; }
 @media (max-width: 760px) { .packs-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Objets du jeu / Achats (à part) */
+.shop-switch { display: inline-flex; align-self: flex-start; padding: 4px; gap: 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
+.shop-switch button { padding: 8px 16px; border-radius: 10px; font-weight: 800; color: inherit; opacity: 0.75; transition: background 0.25s, opacity 0.25s; }
+.shop-switch button.active { opacity: 1; color: #2a1700; background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.shop-switch button:not(.active):hover { opacity: 1; background: rgba(255, 255, 255, 0.08); }
+.premium { display: flex; flex-direction: column; gap: 14px; }
+.premium-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.premium-head h2 { font-size: 24px; margin: 0; }
+.premium-pass { position: relative; display: flex; align-items: center; gap: 18px; padding: 20px; overflow: hidden; animation: rise-in 0.45s both;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--gold) 22%, transparent), rgba(255, 255, 255, 0.03)); }
+.premium-pass h3 { margin: 0 0 4px; font-family: var(--font-title); font-size: 22px; }
+.premium-pass p { margin: 0; }
+.premium-pass > div:nth-child(3) { flex: 1; }
+.pass-art { font-size: 56px; animation: floaty 4s ease-in-out infinite; }
+.locked { filter: saturate(0.6); }
+.locked .btn:disabled { opacity: 0.7; cursor: not-allowed; }
+.lock-badge { position: absolute; top: 8px; inset-inline-start: 10px; font-size: 16px; opacity: 0.85; }
+.premium .pack { animation: rise-in 0.45s both; }
+.btn.spin-only { width: 100%; font-weight: 800; border: 1px dashed color-mix(in srgb, var(--gold) 60%, transparent); }
+.spin-note { color: var(--gold-2) !important; }
+@media (max-width: 720px) { .premium-pass { flex-wrap: wrap; } .pass-art { font-size: 42px; } }
+@media (prefers-reduced-motion: reduce) { .premium-pass, .premium .pack, .pass-art { animation: none; } }

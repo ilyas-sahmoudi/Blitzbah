@@ -10,21 +10,20 @@ export interface Profile extends Wallet {
   notifications: number;
   guestElo?: number;      // invité : Elo estimé dans ce navigateur, pour choisir l'IA (le compte a son vrai Elo)
   guestGames?: number;
-  logoAvatar?: boolean;   // l'ancien avatar de départ a déjà été remplacé par le logo
 }
 export const GUEST_START_ELO = 800;   // comme les comptes : la 1re partie place le joueur
 
 const KEY = 'shmd.profile';
 const initial: Profile = { name: 'Joueur', avatar: '♞', coins: 100, gems: 5, xp: 0, notifications: 1,
   owned: [],
-  equipped: { board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-logo',
+  equipped: { board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
     frame: 'frame-aucun', effect: 'effect-aucun', victory: 'victory-aucun' } };
 function load(): Profile {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-    // ancien avatar de départ (cavalier) : remplacé une fois par le logo du jeu
-    if (saved.equipped?.avatar === 'avatar-cavalier' && !saved.logoAvatar) saved.equipped.avatar = 'avatar-logo';
-    saved.logoAvatar = true;
+    // le logo du jeu est réservé aux comptes admin : un invité reprend le cavalier
+    if (saved.equipped?.avatar === 'avatar-logo') saved.equipped.avatar = 'avatar-cavalier';
+    delete saved.logoAvatar;
     return { ...initial, ...saved, equipped: { ...initial.equipped, ...saved.equipped } };
   } catch { return initial; }
 }

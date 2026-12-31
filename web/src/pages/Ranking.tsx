@@ -14,6 +14,7 @@ import { itemById } from '../store/shop';
 import { clanRanking, type ClanRankRow } from '../store/clan';
 import { openChat } from '../store/chat';
 import './Ranking.css';
+import { openPlayer } from '../components/PlayerProfile';
 
 interface Row extends Opponent { rank: number; games: number; wins: number; badge?: number; clan?: { tag: string; color: string } | null }
 interface Board { mode?: 'ai' | 'online'; top: Row[]; me: { rank: number; elo: number; games: number } | null }
@@ -64,7 +65,8 @@ function Leaderboard({ data, error }: { data: Board | null; error: string }) {
       ) : (
         <div className="board-list panel">
           {data.top.map((r) => (
-            <div key={r.id} className={`lb-row ${r.id === session?.user.id ? 'me' : ''} ${r.rank <= 3 ? 'podium' : ''}`}>
+            <div key={r.id} className={`lb-row clickable ${r.id === session?.user.id ? 'me' : ''} ${r.rank <= 3 ? 'podium' : ''}`}
+                 role="button" tabIndex={0} title="Voir le profil" onClick={() => openPlayer(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') openPlayer(r.id); }}>
               <span className="lb-rank">{medal(r.rank)}</span>
               <PlayerAvatar p={r} size={38} />
               <span className="lb-name"><span translate="no">{r.name}</span>{r.clan && <em className="lb-clan" translate="no" style={{ ['--clan' as string]: r.clan.color }}>[{r.clan.tag}]</em>}{!!r.badge && <em className={`lb-badge ${r.badge === 7 ? 'full' : ''}`} title="Défi des 7 IA">🏅 {r.badge}/7</em>}<small>{r.games} parties · {Math.round((r.wins / Math.max(1, r.games)) * 100)} % de victoires</small></span>
@@ -159,7 +161,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
             {data.incoming.map((f) => (
               <div key={f.id} className="lb-row">
                 <PlayerAvatar p={f} />
-                <span className="lb-name">{f.name}<small>{f.elo} Elo</small></span>
+                <span className="lb-name clickable-name" onClick={() => openPlayer(f.id)}><span translate="no">{f.name}</span><small>{f.elo} Elo</small></span>
                 <button className="btn" onClick={() => remove(f.id)}>Refuser</button>
                 <button className="btn btn-gold" onClick={() => accept(f.id)}>Accepter</button>
               </div>
@@ -183,7 +185,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
             {data.friends.map((f) => (
               <div key={f.id} className="lb-row">
                 <span className="av-wrap"><PlayerAvatar p={f} /><i className={`dot-online ${isOnline(f.id) ? 'on' : ''}`} /></span>
-                <span className="lb-name">{f.name}<small>{f.elo} Elo · {isOnline(f.id) ? 'en ligne' : 'hors ligne'}</small></span>
+                <span className="lb-name clickable-name" onClick={() => openPlayer(f.id)}><span translate="no">{f.name}</span><small>{f.elo} Elo · {isOnline(f.id) ? 'en ligne' : 'hors ligne'}</small></span>
                 <button className="btn btn-violet" disabled={!isOnline(f.id)} onClick={() => challenge(f)}>⚔️ Défier</button>
                 <button className="icon-x" title="Retirer" onClick={() => { if (confirm(tr('Retirer {name} de tes amis ?', { name: f.name }))) remove(f.id); }}>✕</button>
               </div>
@@ -199,7 +201,7 @@ function FriendsTab({ onOnline }: { onOnline: (s: OnlineSetup) => void }) {
             {data.outgoing.map((f) => (
               <div key={f.id} className="lb-row">
                 <PlayerAvatar p={f} />
-                <span className="lb-name">{f.name}<small>demande envoyée</small></span>
+                <span className="lb-name clickable-name" onClick={() => openPlayer(f.id)}><span translate="no">{f.name}</span><small>demande envoyée</small></span>
                 <button className="btn" onClick={() => remove(f.id)}>Annuler</button>
               </div>
             ))}

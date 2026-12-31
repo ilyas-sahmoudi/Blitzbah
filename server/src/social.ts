@@ -2,6 +2,7 @@
 import type { Env } from './index';
 import { HttpError } from './http';
 import { cleanChat } from './filter';
+import { adminIds, avatarFor } from './cosmetics';
 
 const DAY = 86400_000;
 const KEEP_DAYS = 90;              // les messages sont effacés après 90 jours
@@ -65,9 +66,9 @@ async function channelFor(env: Env, me: string, target: unknown, writing: boolea
   return { channel: dmChannel(me, t), clanId: null as string | null, friendId: t };
 }
 
-const messageOut = (r: Row) => ({
+const messageOut = (admins: Set<string>) => (r: Row) => ({
   id: Number(r.id), text: String(r.body), at: Number(r.created_at),
-  from: { id: String(r.sender_id), name: String(r.name), avatar: cosmetic(r.avatar, 'avatar-', 'avatar-logo'), frame: cosmetic(r.frame, 'frame-', 'frame-aucun') },
+  from: { id: String(r.sender_id), name: String(r.name), avatar: avatarFor(r.avatar, String(r.sender_id), admins), frame: cosmetic(r.frame, 'frame-', 'frame-aucun') },
 });
 const MESSAGE_COLS = `m.id, m.sender_id, m.body, m.created_at, u.name,
   json_extract(p.data, '$.equipped.avatar') AS avatar, json_extract(p.data, '$.equipped.frame') AS frame`;
@@ -114,7 +115,7 @@ export async function chatMessages(env: Env, me: string, target: string | null, 
       ORDER BY m.id DESC LIMIT ${PAGE}`,
   ).bind(channel, before, before, me).all<Row>()).results;
   if (!before) await markRead(env, me, channel);
-  return { messages: rows.reverse().map(messageOut), more: rows.length === PAGE };
+  return { messages: rows.reverse().map(messageOut(await adminIds(env))), more: rows.length === PAGE };
 }
 
 export async function chatSend(env: Env, me: Me, b: Record<string, unknown>) {
@@ -133,7 +134,7 @@ export async function chatSend(env: Env, me: Me, b: Record<string, unknown>) {
     .bind(channel, me.id, text, now).first<{ id: number }>();
   const msg = (await env.DB.prepare(`SELECT ${MESSAGE_COLS} FROM messages m JOIN users u ON u.id = m.sender_id LEFT JOIN profiles p ON p.user_id = u.id WHERE m.id = ?`)
     .bind(row!.id).first<Row>())!;
-  const out = messageOut(msg);
+  const out = messageOut(await adminIds(env))(msg);
   await markRead(env, me.id, channel, out.id);
   if (friendId) await notifyMany(env, [friendId], { t: 'chat', with: me.id, message: out });
   if (clanId) await notifyMany(env, (await clanMemberIds(env, clanId)).filter((id) => id !== me.id), { t: 'chat', with: 'clan', message: out });
@@ -245,12 +246,13 @@ export async function clanMine(env: Env, me: string) {
   const lobby = env.LOBBY.get(env.LOBBY.idFromName('main'));
   const online: string[] = await (await lobby.fetch('https://lobby/online', { method: 'POST', body: JSON.stringify(members.map((m) => m.id)) })).json();
   const { n } = (await env.DB.prepare('SELECT COUNT(*) AS n FROM clans WHERE points > ?').bind(clan.points).first<{ n: number }>())!;
+  const admins = await adminIds(env);
   return {
     clan: { ...clanOut({ ...clan, members: members.length }), code: clan.code, rank: n + 1 },
     role: clan.role,
     members: members.map((m) => ({
       id: String(m.id), name: String(m.name), elo: Number(m.elo), role: m.role, points: Number(m.points), online: online.includes(String(m.id)),
-      avatar: cosmetic(m.avatar, 'avatar-', 'avatar-logo'), frame: cosmetic(m.frame, 'frame-', 'frame-aucun'),
+      avatar: avatarFor(m.avatar, String(m.id), admins), frame: cosmetic(m.frame, 'frame-', 'frame-aucun'),
     })),
   };
 }

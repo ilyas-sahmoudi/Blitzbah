@@ -1,0 +1,58 @@
+/* Animations de l'appli : entrées de pages, tuiles, boutons, compteurs. Coupées si l'appareil demande moins d'animations. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes pp-shine { from { transform: translateX(-100%); } 60%, to { transform: translateX(100%); } }
+@keyframes trophy-pop { from { transform: scale(0); } }
+@keyframes bump { 40% { transform: scale(1.28); color: var(--gold-2); } }
+@keyframes dot-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--bg-0), 0 0 0 2px rgba(255, 70, 70, 0.55); } 60% { box-shadow: 0 0 0 2px var(--bg-0), 0 0 0 8px rgba(255, 70, 70, 0); } }
+@keyframes tab-pop { from { transform: scale(0.9); } }
+
+/* chaque page arrive en glissant un peu */
+main.home, main.shop, main.more, main.missions, main.puzzles, main.ranking, main.ranking-page { animation: page-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* tuiles de l'accueil : l'une après l'autre, et elles se soulèvent au survol */
+.home-grid .tile { animation: rise-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; transition: transform 0.2s, box-shadow 0.2s; }
+.home-grid .tile:nth-child(1) { animation-delay: 40ms; }
+.home-grid .tile:nth-child(2) { animation-delay: 90ms; }
+.home-grid .tile:nth-child(3) { animation-delay: 140ms; }
+.home-grid .tile:nth-child(4) { animation-delay: 190ms; }
+.home-grid .tile:nth-child(5) { animation-delay: 240ms; }
+.home-grid .tile:nth-child(6) { animation-delay: 290ms; }
+.home-grid .tile:hover { transform: translateY(-4px); }
+.home-grid .tile:active { transform: scale(0.97); }
+.home-grid .tile .tile-icon { display: inline-block; transition: transform 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.home-grid .tile:hover .tile-icon { transform: scale(1.15) rotate(-6deg); }
+
+/* raccourcis roue et bibliothèque sous les tuiles */
+.home-extras .more-tile:nth-child(1) { animation-delay: 300ms; }
+.home-extras .more-tile:nth-child(2) { animation-delay: 350ms; }
+
+/* boutons : petit enfoncement au clic */
+.btn { transition: transform 0.12s, filter 0.2s, box-shadow 0.2s; }
+.btn:active:not(:disabled) { transform: scale(0.96); }
+
+/* pastilles rouges : elles respirent pour attirer l'œil */
+.dot { animation: dot-pulse 1.8s ease-in-out infinite; }
+
+/* compteurs de jetons et de gemmes : petit saut quand ils changent */
+.currency b { display: inline-block; animation: bump 0.45s ease-out; }
+
+/* onglet actif : petit rebond */
+.tab { transition: background 0.25s, color 0.25s; }
+.tab.active { animation: tab-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+/* cartes de la boutique et des missions */
+.shop-grid .item-card { animation: rise-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.shop-grid .item-card:nth-child(2) { animation-delay: 40ms; }
+.shop-grid .item-card:nth-child(3) { animation-delay: 80ms; }
+.shop-grid .item-card:nth-child(4) { animation-delay: 120ms; }
+.shop-grid .item-card:nth-child(5) { animation-delay: 160ms; }
+.shop-grid .item-card:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* fenêtres : elles apparaissent en douceur */
+.overlay > .dialog { animation: rise-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  main.home, main.shop, main.more, main.missions, main.puzzles, main.ranking, main.ranking-page,
+  .home-grid .tile, .home-extras .more-tile, .dot, .currency b, .tab.active, .shop-grid .item-card, .overlay > .dialog { animation: none !important; }
+}

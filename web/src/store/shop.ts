@@ -14,7 +14,12 @@ export function equip(item: Item) { return act({ type: 'equip', item: item.id })
 // Ce que le joueur a équipé, prêt à l'emploi pour le plateau et le profil.
 export function useCosmetics() {
   const p = useProfile();
-  const get = (c: Look) => itemById(p.equipped[c] ?? DEFAULT_EQUIPPED[c]) ?? itemById(DEFAULT_EQUIPPED[c]);
+  // un objet équipé mais plus possédé (logo réservé aux admins…) : celui de départ à la place
+  const get = (c: Look) => {
+    const id = p.equipped[c] ?? DEFAULT_EQUIPPED[c];
+    const it = itemById(id);
+    return it && ownsItem(p, id) ? it : itemById(DEFAULT_EQUIPPED[c]);
+  };
   return {
     board: get('board').board!,
     pieces: get('pieces').pieces!,

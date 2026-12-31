@@ -14,6 +14,9 @@ import { Game } from './pages/Game';
 import { Home } from './pages/Home';
 import { LegalDialog } from './pages/Legal';
 import { Missions } from './pages/Missions';
+import { More } from './pages/More';
+import { PlayerProfileHost } from './components/PlayerProfile';
+import { ProfileDialog } from './components/ProfileDialog';
 import { Puzzles } from './pages/Puzzles';
 import { OnlineGame } from './pages/OnlineGame';
 import { PlaySetup } from './pages/PlaySetup';
@@ -24,6 +27,7 @@ import { refreshAccount, useSession } from './store/auth';
 import { t, useLang } from './i18n';
 import { clearInvite, connectLobby, declineInvite, disconnectLobby, joinQueue, leaveQueue, onMatch, useLobby } from './store/online';
 import { itemById } from './store/shop';
+import { setMoreView } from './store/nav';
 import './pages/Ranking.css';
 
 type Current = { kind: 'ai'; setup: Setup; id: number } | { kind: 'online'; setup: OnlineSetup; id: number };
@@ -92,6 +96,7 @@ export function App() {
   const [inGame, setInGame] = useState(false);
   const [choosing, setChoosing] = useState<false | 'ai' | 'online'>(false);
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
+  const [editProfile, setEditProfile] = useState(false);
 
   const [accountReady, setAccountReady] = useState(false);
   const [welcome, closeWelcome] = useWelcomeBonus();
@@ -108,6 +113,7 @@ export function App() {
   const startAI = (setup: Setup) => { setGame({ kind: 'ai', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   const startOnline = (setup: OnlineSetup) => { setGame({ kind: 'online', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   useEffect(() => onMatch((m) => startOnline({ code: m.code })), []);
+  const playLevel = (level: number) => startAI({ mode: 'ai', level, color: Math.random() < 0.5 ? 'w' : 'b', base: 300, inc: 3 });
 
   const inv = lobby.invite;
   return (
@@ -120,13 +126,15 @@ export function App() {
       ) : tab === 'home' ? (
         <Home play={() => setChoosing('ai')} resume={game ? () => setInGame(true) : null} openTab={openTab} />
       ) : tab === 'shop' ? (
-        <Shop />
+        <Shop onSpin={() => { setMoreView('spin'); openTab('more'); }} />
       ) : tab === 'missions' ? (
-        <Missions onPlayLevel={(level) => startAI({ mode: 'ai', level, color: Math.random() < 0.5 ? 'w' : 'b', base: 300, inc: 3 })} />
+        <Missions onPlayLevel={playLevel} />
       ) : tab === 'puzzles' ? (
         <Puzzles />
       ) : tab === 'ranking' ? (
         <Ranking onOnline={startOnline} />
+      ) : tab === 'more' ? (
+        <More onPlayLevel={playLevel} onLegal={setLegal} />
       ) : null}
       {!inGame && (
         <footer className="legal-links">
@@ -142,6 +150,8 @@ export function App() {
       <Searching onBot={startAI} />
       <WelcomeBonus bonus={introPlaying ? null : welcome} onClose={closeWelcome} />
       <ChatPanel />
+      <PlayerProfileHost onEdit={() => setEditProfile(true)} />
+      {editProfile && <ProfileDialog onClose={() => setEditProfile(false)} />}
       {!inGame && <ChatFab />}
       {accountReady && !introPlaying && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {inv && (

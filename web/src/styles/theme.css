@@ -18,8 +18,8 @@
   --red: #ff5470;
   --radius: 18px;
   --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  --font-title: 'Exo 2', 'Segoe UI', sans-serif;
-  --font: 'Inter', 'Segoe UI', sans-serif;
+  --font-title: 'Exo 2', 'Segoe UI', 'Twemoji Country Flags', sans-serif;
+  --font: 'Twemoji Country Flags', 'Inter', 'Segoe UI', sans-serif;
   color-scheme: dark;
 }
 
@@ -244,6 +244,6 @@ html[data-theme='bleu'] .evalbar span { color: #06123d; }
 .lang-flag { width: auto !important; height: auto !important; background: none !important; font-size: 18px; }
 
 /* Darija : la page se lit de droite à gauche, mais l'échiquier, les coups et les chiffres restent de gauche à droite */
-[dir='rtl'] body { font-family: 'Inter', 'Segoe UI', 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif; }
+[dir='rtl'] body { font-family: 'Twemoji Country Flags', 'Inter', 'Segoe UI', 'Noto Sans Arabic', 'Geeza Pro', Tahoma, sans-serif; }
 [dir='rtl'] .board, [dir='rtl'] .board-area, [dir='rtl'] .evalbar, [dir='rtl'] .moves, [dir='rtl'] .move-list,
 [dir='rtl'] .clock, [dir='rtl'] .currency b, [dir='rtl'] .lb-elo, [dir='rtl'] .elapsed { direction: ltr; }

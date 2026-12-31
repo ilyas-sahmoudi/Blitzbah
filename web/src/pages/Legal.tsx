@@ -4,7 +4,7 @@ import './Legal.css';
 // Version des textes : la changer oblige chacun à accepter de nouveau.
 export const TERMS_VERSION = '2026-12-22';
 const KEY = 'shmd.terms';
-const CONTACT = 'ilyassahmoudi.eng@gmail.com';
+export const CONTACT = 'ilyassahmoudi.eng@gmail.com';
 
 export function termsAccepted() {
   try { return localStorage.getItem(KEY) === TERMS_VERSION; } catch { return false; }

@@ -28,6 +28,8 @@ export interface Item {
   avatar?: string;
   frame?: string;      // nom de classe CSS du cadre
   effect?: string;     // nom de classe CSS de l'effet
+  admin?: boolean;     // réservé aux comptes admin (ex. le logo du jeu)
+  spinOnly?: boolean;  // ne se gagne qu'à la roue, jamais vendu
 }
 
 export const ITEMS: Item[] = [
@@ -75,8 +77,8 @@ export const ITEMS: Item[] = [
       w3d: { color: 0xfff4f8, metal: 0.25, rough: 0.12 }, b3d: { color: 0xc96b8f, metal: 0.8, rough: 0.2 } } },
 
   // Avatars
-  { id: 'avatar-logo', cat: 'avatar', name: 'Logo Blitzbah', desc: 'Le logo du jeu, aux couleurs de ton thème.', price: 0, currency: 'coins', rarity: 'commun', avatar: 'logo' },
-  { id: 'avatar-cavalier', cat: 'avatar', name: 'Cavalier', desc: 'L\u2019ancien avatar de départ.', price: 0, currency: 'coins', rarity: 'commun', avatar: '♞' },
+  { id: 'avatar-logo', cat: 'avatar', name: 'Logo Blitzbah', desc: 'Le logo du jeu, réservé aux comptes admin.', price: 0, currency: 'coins', rarity: 'légendaire', avatar: 'logo', admin: true },
+  { id: 'avatar-cavalier', cat: 'avatar', name: 'Cavalier', desc: 'L\u2019avatar de départ.', price: 0, currency: 'coins', rarity: 'commun', avatar: '♞' },
   { id: 'avatar-renard', cat: 'avatar', name: 'Renard', desc: 'Rusé, comme ton jeu.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🦊' },
   { id: 'avatar-robot', cat: 'avatar', name: 'Robot', desc: 'Calcule tout, tout le temps.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🤖' },
   { id: 'avatar-loup', cat: 'avatar', name: 'Loup', desc: 'Joue en meute.', price: 250, currency: 'coins', rarity: 'rare', avatar: '🐺' },
@@ -109,6 +111,13 @@ export const ITEMS: Item[] = [
 
   { id: 'effect-petales', cat: 'effect', name: 'Pétales', desc: 'Des pétales roses à chaque coup.', price: 500, currency: 'coins', rarity: 'épique', tag: 'Nouveau', effect: 'petals' },
 
+  // Objets de la roue : jamais vendus
+  { id: 'pieces-glace', cat: 'pieces', name: 'Glace', desc: 'Des pièces de glace bleutée. Seulement à la roue.', price: 0, currency: 'coins', rarity: 'épique', spinOnly: true,
+    pieces: { w2d: 'brightness(1.08) saturate(0.6) hue-rotate(170deg) drop-shadow(0 0 4px rgba(150,220,255,.9))', b2d: 'invert(0.25) sepia(1) saturate(4) hue-rotate(165deg) brightness(0.75) drop-shadow(0 0 3px rgba(80,170,255,.8))',
+      w3d: { color: 0xe6f7ff, metal: 0.05, rough: 0.08, opacity: 0.85 }, b3d: { color: 0x1d6fb8, metal: 0.2, rough: 0.1, opacity: 0.9 } } },
+  { id: 'effect-etoiles', cat: 'effect', name: 'Étoiles filantes', desc: 'Des étoiles bleues jaillissent à chaque coup. Seulement à la roue.', price: 0, currency: 'coins', rarity: 'légendaire', spinOnly: true, effect: 'stars' },
+  { id: 'frame-galaxie', cat: 'frame', name: 'Galaxie', desc: 'Un cadre cosmique qui tourne lentement. Seulement à la roue.', price: 0, currency: 'coins', rarity: 'légendaire', spinOnly: true, frame: 'galaxy' },
+
   // Effets de victoire
   { id: 'victory-aucun', cat: 'victory', name: 'Sobre', desc: 'Une victoire modeste.', price: 0, currency: 'coins', rarity: 'commun', effect: 'none' },
   { id: 'victory-confettis', cat: 'victory', name: 'Confettis', desc: 'Une pluie de confettis quand tu gagnes.', price: 500, currency: 'coins', rarity: 'rare', effect: 'confetti' },
@@ -131,7 +140,7 @@ export const CATEGORIES: { id: Category; label: string; icon: string }[] = [
 ];
 
 export const DEFAULT_EQUIPPED: Record<Look, string> = {
-  board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-logo',
+  board: 'board-sigma', pieces: 'pieces-classique', avatar: 'avatar-cavalier',
   frame: 'frame-aucun', effect: 'effect-aucun', victory: 'victory-aucun',
 };
 
@@ -140,7 +149,7 @@ export const findItem = (id: string): Item | undefined => ITEMS.find((i) => i.id
 
 // Offre du jour : un objet payant différent chaque jour, à −30 %.
 export function dailyDeal(date = new Date()) {
-  const paid = ITEMS.filter((i) => i.price > 0 && !i.oldPrice);
+  const paid = ITEMS.filter((i) => i.price > 0 && !i.oldPrice && !i.admin && !i.spinOnly);
   const day = Math.floor(date.getTime() / 86400000);
   const item = paid[(day * 7) % paid.length];
   return { item, price: Math.max(1, Math.round(item.price * 0.7)) };

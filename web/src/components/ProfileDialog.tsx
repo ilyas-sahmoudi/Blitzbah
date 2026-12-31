@@ -1,5 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useLang } from '../i18n';
 import { saveDetails, useSession, type Details } from '../store/auth';
+import { useProfile } from '../store/profile';
+import { equip, ITEMS, owns, useCosmetics } from '../store/shop';
+import { countryOptions, flagOf, guessCountry } from '../data/countries';
+import { Avatar } from './Avatar';
 import { toast } from './Toast';
 
 const EMPTY: Details = { firstName: '', gender: '', birthday: '', country: '', city: '', phone: '', contactOk: false, bio: '' };
@@ -7,7 +12,17 @@ const EMPTY: Details = { firstName: '', gender: '', birthday: '', country: '', c
 // « Mon profil » : informations facultatives, pour mieux connaître les joueurs et pouvoir les contacter.
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const session = useSession();
-  const [d, setD] = useState<Details>({ ...EMPTY, ...(session?.user.details ?? {}) });
+  const lang = useLang();
+  const p = useProfile();
+  const look = useCosmetics();
+  const countries = useMemo(() => countryOptions(lang), [lang]);
+  const [d, setD] = useState<Details>(() => {
+    const start = { ...EMPTY, ...(session?.user.details ?? {}) };
+    return { ...start, country: guessCountry(start.country) };
+  });
+  // le joueur choisit son avatar parmi ceux qu'il possède
+  const avatars = ITEMS.filter((i) => i.cat === 'avatar' && owns(p, i.id));
+  const equippedAvatar = p.equipped.avatar;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!session) return null;
@@ -26,7 +41,19 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
           <span><b>{u.aiElo ?? 800}</b> Elo IA</span><span><b>{u.elo}</b> Elo en ligne</span>
           <span><b>{(u.aiGames ?? 0) + u.games}</b> parties</span><span><b>{(u.aiWins ?? 0) + u.wins}</b> victoires</span>
         </div>
-        <p className="muted pf-note">Tout est facultatif. Seuls ton pseudo, ton avatar et tes statistiques sont visibles par les autres joueurs.</p>
+        <div className="pf-avatars">
+          <span className="pf-label">Mon avatar</span>
+          <div className="pf-avatar-list">
+            {avatars.map((a) => (
+              <button type="button" key={a.id} className={`pf-avatar ${equippedAvatar === a.id ? 'on' : ''}`} title={a.name}
+                      onClick={() => { if (equippedAvatar !== a.id) { equip(a); toast('Avatar changé', 'ok'); } }}>
+                <Avatar emoji={a.avatar ?? '♞'} frame={look.frame} size={44} />
+              </button>
+            ))}
+          </div>
+          <small className="muted">D&apos;autres avatars t&apos;attendent dans la boutique et à la roue.</small>
+        </div>
+        <p className="muted pf-note">Tout est facultatif. Ton pseudo, ton avatar, ton pays et tes statistiques sont visibles par les autres joueurs. Le reste reste privé.</p>
         <div className="pf-grid">
           <label>Prénom<input value={d.firstName} maxLength={40} onChange={(e) => set('firstName', e.target.value)} /></label>
           <label>Sexe
@@ -35,7 +62,12 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
             </select>
           </label>
           <label>Date de naissance<input type="date" value={d.birthday} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set('birthday', e.target.value)} /></label>
-          <label>Pays<input value={d.country} maxLength={40} placeholder="Maroc" onChange={(e) => set('country', e.target.value)} /></label>
+          <label>Pays
+            <select value={d.country} onChange={(e) => set('country', e.target.value)}>
+              <option value="">—</option>
+              {countries.map((c) => <option key={c.code} value={c.code}>{flagOf(c.code)} {c.name}</option>)}
+            </select>
+          </label>
           <label>Ville<input value={d.city} maxLength={40} onChange={(e) => set('city', e.target.value)} /></label>
           <label>Téléphone / WhatsApp<input type="tel" value={d.phone} maxLength={20} placeholder="+212 6…" onChange={(e) => set('phone', e.target.value)} /></label>
         </div>

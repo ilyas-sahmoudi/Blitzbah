@@ -74,3 +74,9 @@
 .pm-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .pm-badges span { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--line); }
 .pm-badges span.full { color: #2a1700; background: linear-gradient(180deg, var(--gold-2), var(--gold)); border-color: transparent; }
+.pf-avatars { display: flex; flex-direction: column; gap: 6px; }
+.pf-label { font-weight: 700; font-size: 14px; }
+.pf-avatar-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-avatar { padding: 3px; border-radius: 50%; border: 2px solid transparent; transition: transform 0.18s, border-color 0.18s; }
+.pf-avatar:hover { transform: translateY(-2px) scale(1.06); }
+.pf-avatar.on { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 25%, transparent); }

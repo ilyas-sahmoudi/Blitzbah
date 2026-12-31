@@ -15,6 +15,7 @@ import { itemById } from '../store/shop';
 import { Avatar } from './Avatar';
 import { toast } from './Toast';
 import './ChatPanel.css';
+import { openPlayer } from './PlayerProfile';
 
 // Panneau de discussion : messages privés avec les amis, et le clan (chat, membres, réglages).
 type Friend = Opponent & { online: boolean };
@@ -124,7 +125,7 @@ function FriendsSide() {
           <div className="conv-head">
             <button className="back" aria-label="Retour" onClick={() => setCurrent(null)}>←</button>
             <span className="av-wrap">{face(current, 32)}<i className={`dot-online ${lobby.online.includes(current.id) ? 'on' : ''}`} /></span>
-            <b translate="no">{current.name}</b>
+            <b translate="no" className="clickable-name" title={t('Voir le profil')} onClick={() => openPlayer(current.id)}>{current.name}</b>
             <PlayerMenu id={current.id} name={current.name} />
           </div>
         )} />
@@ -248,7 +249,7 @@ function Conversation({ target, header, placeholder, showNames = false }: { targ
               <div key={m.id} className={`bubble-row ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
                 {!mine && showNames && <span className="bubble-av">{!grouped && face(m.from, 28)}</span>}
                 <div className="bubble" translate="no">
-                  {!mine && showNames && !grouped && <b className="bubble-name">{m.from.name}</b>}
+                  {!mine && showNames && !grouped && <b className="bubble-name clickable-name" onClick={() => openPlayer(m.from.id)}>{m.from.name}</b>}
                   <span className="bubble-text" dir="auto">{m.text}</span>
                   <small>{when(m.at)}</small>
                 </div>
@@ -321,7 +322,7 @@ function ClanHome() {
               <div key={m.id} className="thread member">
                 <span className="av-wrap">{face(m, 36)}<i className={`dot-online ${m.online || lobby.online.includes(m.id) ? 'on' : ''}`} /></span>
                 <span className="thread-text">
-                  <b translate="no">{m.role === 'chef' && '👑 '}{m.name}</b>
+                  <b translate="no" className="clickable-name" onClick={() => openPlayer(m.id)}>{m.role === 'chef' && '👑 '}{m.name}</b>
                   <small>{m.elo} Elo · ⭐ {m.points} pts</small>
                 </span>
                 {chef && m.id !== session?.user.id && (

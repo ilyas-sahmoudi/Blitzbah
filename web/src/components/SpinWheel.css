@@ -1,0 +1,46 @@
+/* Roue de la chance */
+.spin { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.spin-head h2 { margin: 0 0 4px; font-family: var(--font-title); }
+.spin-head p { margin: 0; max-width: 460px; }
+
+.wheel-wrap { position: relative; width: min(340px, 84vw); aspect-ratio: 1; margin-top: 6px; }
+.wheel-wrap::before { content: ''; position: absolute; inset: -18px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow-strong, rgba(245, 197, 66, 0.35)), transparent 65%);
+  animation: wheel-glow 2.4s ease-in-out infinite; pointer-events: none; }
+.wheel-wrap.is-spinning::before { animation-duration: 0.6s; }
+@keyframes wheel-glow { 50% { opacity: 0.45; transform: scale(0.96); } }
+.wheel { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55)); will-change: transform; }
+.wheel-rim { fill: none; stroke: var(--gold); stroke-width: 6; }
+.wheel-stud { fill: #fff6d6; filter: drop-shadow(0 0 2px var(--gold)); }
+.seg-stars { font-size: 9px; fill: #fff; font-weight: 800; letter-spacing: -1px; }
+.seg-label { font-size: 9.5px; fill: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+  paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 2px; }
+.wheel-pointer { position: absolute; top: -8px; left: 50%; z-index: 2; width: 34px; height: 40px; transform: translateX(-50%);
+  background: linear-gradient(180deg, #fff6d6, var(--gold) 45%, var(--gold-dark));
+  clip-path: polygon(50% 100%, 0 0, 100% 0); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); }
+.wheel-hub { position: absolute; left: 50%; top: 50%; width: 26%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 4px solid var(--gold); cursor: pointer; color: #1a1205; font-weight: 900; font-size: 20px;
+  font-family: var(--font-title); background: radial-gradient(circle at 35% 30%, #fff6d6, var(--gold) 55%, var(--gold-dark));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55), inset 0 -4px 8px rgba(0, 0, 0, 0.25); transition: transform 0.15s; }
+.wheel-hub:hover:not(:disabled) { transform: translate(-50%, -50%) scale(1.06); }
+.wheel-hub:active:not(:disabled) { transform: translate(-50%, -50%) scale(0.95); }
+.wheel-hub:disabled { cursor: default; }
+
+.spin-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.spin-actions .btn { min-width: 240px; font-size: 16px; }
+.spin-odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 13px; font-weight: 700; }
+.spin-note { font-size: 12px; margin: 0; }
+.spin-close { margin-top: 4px; }
+
+.spin-prize { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  animation: prize-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.spin-prize .kicker { color: var(--gold-2); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+.spin-prize h2 { margin: 2px 0 0; }
+.prize-coins { font-size: 64px; animation: prize-spin 1.2s ease-out; }
+@keyframes prize-pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes prize-spin { from { transform: rotateY(720deg) scale(0.4); } }
+
+.spin-dialog { width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .wheel-wrap::before, .spin-prize, .prize-coins { animation: none; }
+}

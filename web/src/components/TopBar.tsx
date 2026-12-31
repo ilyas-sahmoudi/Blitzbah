@@ -2,22 +2,18 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSession } from '../store/auth';
 import { levelOf, useProfile } from '../store/profile';
-import { AdminPanel } from './AdminPanel';
 import { AuthDialog, ProfileMenu } from './AuthDialog';
-import { MusicPanel } from './MusicPlayer';
-import { ThemePicker } from './ThemePicker';
-import { LangPicker } from './LangPicker';
-import { LANGS, useLang } from '../i18n';
-import { useMusic } from '../game/musicEngine';
 import { useClaimable } from '../store/missions';
 import { openDailyGift, useGiftAvailable } from './DailyGift';
 import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
 import { openChat, useUnread } from '../store/chat';
+import { setShopView } from '../store/nav';
+import { spinFree } from '../../../shared/economy';
 import './TopBar.css';
 import { LogoBadge } from './LogoBadge';
 
-export type Tab = 'home' | 'shop' | 'missions' | 'ranking' | 'puzzles';
+export type Tab = 'home' | 'shop' | 'missions' | 'ranking' | 'puzzles' | 'more';
 
 const TABS: { id: Tab; label: string; badge?: string }[] = [
   { id: 'home', label: 'Accueil' },
@@ -25,6 +21,7 @@ const TABS: { id: Tab; label: string; badge?: string }[] = [
   { id: 'missions', label: 'Missions' },
   { id: 'puzzles', label: 'Puzzles' },
   { id: 'ranking', label: 'Classement' },
+  { id: 'more', label: 'Plus' },
 ];
 
 export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => void }) {
@@ -33,13 +30,12 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const claimable = useClaimable();
   const gift = useGiftAvailable();
   const session = useSession();
-  const music = useMusic();
-  const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | 'theme' | 'music' | 'admin' | 'lang' | null>(null);
-  const lang = useLang();
+  const [panel, setPanel] = useState<'auth' | 'signup' | 'menu' | null>(null);
   const unread = useUnread();
   const { level, progress } = levelOf(p.xp);
-  // le « + » mène aux packs de la boutique
-  const openPacks = () => { onTab('shop'); setTimeout(() => document.getElementById('packs')?.scrollIntoView({ behavior: 'smooth' }), 80); };
+  const free = !!session && spinFree(p);
+  // le « + » mène aux achats (à part, et fermés pour l'instant)
+  const openPremium = () => { setShopView('premium'); onTab('shop'); };
   return (
     <header className="topbar">
       <div className="topbar-row">
@@ -50,12 +46,12 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
           <div className="currency" title="Jetons : gagnés en jouant">
             <span className="coin">🪙</span>
             <b>{p.coins.toLocaleString('fr-FR')}</b>
-            <button className="plus" aria-label="Obtenir des jetons" onClick={openPacks}>+</button>
+            <button className="plus" aria-label="Obtenir des jetons" onClick={openPremium}>+</button>
           </div>
           <div className="currency" title="Gemmes : récompenses rares">
             <span className="coin">💎</span>
             <b>{p.gems.toLocaleString('fr-FR')}</b>
-            <button className="plus" aria-label="Obtenir des gemmes" onClick={openPacks}>+</button>
+            <button className="plus" aria-label="Obtenir des gemmes" onClick={openPremium}>+</button>
           </div>
         </div>
         <div className="top-icons">
@@ -67,10 +63,6 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
               💬{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}
             </button>
           )}
-          <button className={`icon-btn ${music.status === 'playing' ? 'sound-on' : ''}`} title="Musique" onClick={() => setPanel('music')}>🎵</button>
-          <button className="icon-btn" title="Thème" onClick={() => setPanel('theme')}>🎨</button>
-          <button className="icon-btn lang-btn" title="Langue" onClick={() => setPanel('lang')} translate="no">🌐<span>{LANGS.find((l) => l.id === lang)?.short}</span></button>
-          {session?.user.admin && <button className="icon-btn" title="Admin : qui est connecté" onClick={() => setPanel('admin')}>🛡️</button>}
           <button className="player" title={session ? 'Mon compte' : 'Se connecter'} onClick={() => setPanel(session ? 'menu' : 'auth')}>
             <Avatar emoji={look.avatar} frame={look.frame} size={38} />
             <span className="player-text">
@@ -91,16 +83,13 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
             {t.label}
             {t.badge && <span className="tab-badge">{t.badge}</span>}
             {t.id === 'missions' && claimable > 0 && <span className="dot tab-dot" aria-label={`${claimable} récompense(s) à réclamer`}>{claimable}</span>}
+            {t.id === 'more' && free && <span className="dot tab-dot" aria-label="Tour de roue gratuit">1</span>}
           </button>
         ))}
       </nav>
       {panel === 'auth' && createPortal(<AuthDialog onClose={() => setPanel(null)} />, document.body)}
       {panel === 'signup' && createPortal(<AuthDialog initialMode="register" onClose={() => setPanel(null)} />, document.body)}
-      {panel === 'theme' && createPortal(<ThemePicker onClose={() => setPanel(null)} />, document.body)}
-      {panel === 'lang' && createPortal(<LangPicker onClose={() => setPanel(null)} />, document.body)}
-      {panel === 'music' && createPortal(<MusicPanel onClose={() => setPanel(null)} />, document.body)}
       {panel === 'menu' && createPortal(<ProfileMenu onClose={() => setPanel(null)} />, document.body)}
-      {panel === 'admin' && createPortal(<AdminPanel onClose={() => setPanel(null)} />, document.body)}
     </header>
   );
 }

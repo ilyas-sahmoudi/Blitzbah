@@ -168,7 +168,7 @@ export function Board2D({ fen, legal, lastMove, hint, check, flipped, interactiv
                          style={{ filter: pieceFilter(piece), ...slideStyle(name) }} />}
           {lastMove && name === lastMove.slice(2, 4) && look.effect !== 'none' && (
             <span key={fen} className={`fx fx-${look.effect}`}>
-              {(look.effect === 'sparks' || look.effect === 'petals') && [...Array(10)].map((_, k) => <i key={k} style={{ ['--a' as string]: `${k * 36}deg` }} />)}
+              {(look.effect === 'sparks' || look.effect === 'petals' || look.effect === 'stars') && [...Array(10)].map((_, k) => <i key={k} style={{ ['--a' as string]: `${k * 36}deg` }} />)}
             </span>
           )}
         </div>,

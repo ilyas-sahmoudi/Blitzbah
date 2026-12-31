@@ -3,15 +3,19 @@ import { t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
 import { useSession } from '../store/auth';
-import { DAILY_PUZZLE } from '../../../shared/economy';
+import { DAILY_PUZZLE, spinFree } from '../../../shared/economy';
+import { useProfile } from '../store/profile';
+import { setMoreView } from '../store/nav';
+import { BOOKS } from '../data/books';
 import { ITEMS } from '../../../shared/catalog';
 import { useClaimable, useMissions } from '../store/missions';
 import './Home.css';
+import './More.css';
 
 export interface HomeActions {
   play: () => void;
   resume: (() => void) | null;
-  openTab: (tab: 'shop' | 'missions' | 'ranking' | 'puzzles') => void;
+  openTab: (tab: 'shop' | 'missions' | 'ranking' | 'puzzles' | 'more') => void;
 }
 
 interface Slide {
@@ -30,6 +34,10 @@ export function Home({ play, resume, openTab }: HomeActions) {
   const claimable = useClaimable();
   const session = useSession();
   const [auth, setAuth] = useState<'login' | 'register' | null>(null);
+  const profile = useProfile();
+  const free = !!session && spinFree(profile);
+  const books = BOOKS.filter((b) => b.level === null || (profile.beaten ?? []).includes(b.level)).length;
+  const openMore = (v: 'spin' | 'library') => { setMoreView(v); openTab('more'); };
   const done = daily.filter((m) => m.done).length;
   const next = daily.find((m) => !m.done) ?? daily.find((m) => !m.claimed);
   const reward = (m: { coins: number; gems?: number }) => `${m.coins} 🪙` + (m.gems ? ` et ${m.gems} 💎` : '');
@@ -108,6 +116,18 @@ export function Home({ play, resume, openTab }: HomeActions) {
           <span className="tile-icon">🏆</span>
           <span className="tile-title">Classement</span>
           <span className="tile-sub">Les meilleurs joueurs</span>
+        </button>
+      </section>
+
+      <section className="home-extras">
+        <button className="more-tile shine" onClick={() => openMore('spin')}>
+          {free && <span className="dot tile-dot">1</span>}
+          <span className="mt-icon">🎡</span>
+          <span className="mt-text"><b>Roue de la chance</b><small>{free ? 'Ton tour gratuit du jour t\u2019attend !' : 'Gagne des pièces, des effets et des cadres'}</small></span>
+        </button>
+        <button className="more-tile" onClick={() => openMore('library')}>
+          <span className="mt-icon">📚</span>
+          <span className="mt-text"><b>Bibliothèque</b><small>{t('{n} / {total} livres ouverts', { n: books, total: BOOKS.length })}</small></span>
         </button>
       </section>
     </main>
