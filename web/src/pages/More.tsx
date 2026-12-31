@@ -74,7 +74,7 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
         </section>
       ) : (
         <div className="more-layout">
-          <aside className="player-card panel">
+          <aside className="me-card panel">
             <div className="pc-banner" />
             <Avatar emoji={look.avatar} frame={look.frame} size={96} />
             <h2 translate="no">{session ? p.name : t('Invité')}</h2>

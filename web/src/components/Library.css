@@ -39,10 +39,10 @@
 .book-chapters button { border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); color: inherit;
   padding: 6px 10px; border-radius: 999px; cursor: pointer; font-size: 13px; transition: background 0.2s, border-color 0.2s; }
 .book-chapters button.on { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 22%, transparent); }
-.book-page { padding: 18px 20px; line-height: 1.6; animation: page-turn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left; }
-.book-page h3 { margin: 0 0 8px; font-family: var(--font-title); color: var(--gold-2); }
-.book-page p { margin: 0 0 10px; }
+.tb-page { padding: 18px 20px; line-height: 1.6; animation: page-turn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: left; }
+.tb-page h3 { margin: 0 0 8px; font-family: var(--font-title); color: var(--gold-2); }
+.tb-page p { margin: 0 0 10px; }
 .book-tip { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); border-inline-start: 3px solid var(--c1); }
 @keyframes page-turn { from { opacity: 0; transform: perspective(900px) rotateY(-18deg) translateX(12px); } }
-.book-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-@media (prefers-reduced-motion: reduce) { .book-card, .book-page, .book-title { animation: none; } .book-cover-3d { transform: none; } }
+.tb-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .book-card, .tb-page, .book-title { animation: none; } .book-cover-3d { transform: none; } }

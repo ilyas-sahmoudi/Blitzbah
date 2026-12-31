@@ -75,12 +75,12 @@ function BookView({ book, lang, onBack }: { book: ThemeBook; lang: BookLang; onB
           <button key={i} className={i === page ? 'on' : ''} onClick={() => setPage(i)}>{i + 1}. {c.title[lang]}</button>
         ))}
       </nav>
-      <article className="book-page panel" key={page} translate="no" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+      <article className="tb-page panel" key={page} translate="no" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
         <h3>{ch.title[lang]}</h3>
         {ch.body[lang].map((para, i) => <p key={i}>{para}</p>)}
         {page === book.chapters.length - 1 && <p className="book-tip">💡 {book.tip[lang]}</p>}
       </article>
-      <div className="book-nav">
+      <div className="tb-nav">
         <button className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>← Précédent</button>
         <span className="muted">{page + 1} / {book.chapters.length}</span>
         <button className="btn btn-gold" disabled={page === book.chapters.length - 1} onClick={() => setPage(page + 1)}>Suivant →</button>
