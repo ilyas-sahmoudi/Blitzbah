@@ -5,6 +5,7 @@ import { useProfile } from '../store/profile';
 import { THEMES } from '../store/theme';
 import { AI_LEVELS } from '../../../shared/elo';
 import { BOOKS, type BookLang, type ThemeBook } from '../data/books';
+import { BigBook } from './BigBook';
 import './Library.css';
 
 // Bibliothèque : un livre par thème. Le livre Or est offert, les autres s'ouvrent en battant un niveau de l'IA.
@@ -19,12 +20,12 @@ export function Library({ onPlayLevel }: { onPlayLevel?: (level: number) => void
     return b && unlocked(b) ? b : null;
   });
 
-  if (open) return <BookView book={open} lang={lang} onBack={() => setOpen(null)} />;
   return (
     <div className="library">
+      {open && <BigBook book={open} lang={lang} onClose={() => setOpen(null)} />}
       <div className="library-head">
         <h2>📚 Bibliothèque</h2>
-        <p className="muted">Un livre par thème pour devenir plus fort. Bats l&apos;IA sans aide pour ouvrir les suivants.</p>
+        <p className="muted">Un livre par thème, chacun avec un grand champion des échecs. Bats l&apos;IA sans aide pour ouvrir les suivants.</p>
       </div>
       <div className="shelf">
         {BOOKS.map((b, i) => {
@@ -35,8 +36,9 @@ export function Library({ onPlayLevel }: { onPlayLevel?: (level: number) => void
                      onClick={() => ok && setOpen(b)}>
               <div className="book-cover-3d" translate="no">
                 <span className="book-icon">{b.icon}</span>
+                <span className="book-champ">{b.champion.name}</span>
                 <b>{b.title[lang]}</b>
-                <small>{t(theme.name)}</small>
+                <small>{t(theme.name)} · {b.champion.era === 'ancien' ? t('Les leçons de') : t('Dans le style de')} {b.champion.name.split(' ').pop()}</small>
                 {!ok && <span className="book-lock">🔒</span>}
               </div>
               <div className="book-meta">
@@ -53,37 +55,6 @@ export function Library({ onPlayLevel }: { onPlayLevel?: (level: number) => void
             </article>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-function BookView({ book, lang, onBack }: { book: ThemeBook; lang: BookLang; onBack: () => void }) {
-  const theme = THEMES.find((x) => x.id === book.theme)!;
-  const [page, setPage] = useState(0);
-  const ch = book.chapters[page];
-  return (
-    <div className="book-view" style={{ ['--c1' as string]: theme.colors[0], ['--c2' as string]: theme.colors[1] }}>
-      <button className="btn book-back" onClick={onBack}>← Bibliothèque</button>
-      <header className="book-title" translate="no">
-        <span className="book-icon">{book.icon}</span>
-        <h2>{book.title[lang]}</h2>
-        <p className="muted">{book.tagline[lang]}</p>
-      </header>
-      <nav className="book-chapters" translate="no">
-        {book.chapters.map((c, i) => (
-          <button key={i} className={i === page ? 'on' : ''} onClick={() => setPage(i)}>{i + 1}. {c.title[lang]}</button>
-        ))}
-      </nav>
-      <article className="tb-page panel" key={page} translate="no" dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-        <h3>{ch.title[lang]}</h3>
-        {ch.body[lang].map((para, i) => <p key={i}>{para}</p>)}
-        {page === book.chapters.length - 1 && <p className="book-tip">💡 {book.tip[lang]}</p>}
-      </article>
-      <div className="tb-nav">
-        <button className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>← Précédent</button>
-        <span className="muted">{page + 1} / {book.chapters.length}</span>
-        <button className="btn btn-gold" disabled={page === book.chapters.length - 1} onClick={() => setPage(page + 1)}>Suivant →</button>
       </div>
     </div>
   );

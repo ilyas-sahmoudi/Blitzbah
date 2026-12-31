@@ -1,0 +1,14 @@
+/* Échiquier d'illustration des livres */
+.fen-board { width: 100%; max-width: 360px; margin: 0 auto; padding: 8px 8px 4px; border-radius: 12px; border: 2px solid;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+.fen-grid { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; direction: ltr; border-radius: 4px; overflow: hidden; }
+.fen-grid > span { position: relative; min-width: 0; min-height: 0; }
+.fen-grid img { position: absolute; left: 6%; top: 6%; width: 88%; height: 88%; animation: fen-drop 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) both; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+@keyframes fen-drop { from { opacity: 0; transform: translateY(-10px) scale(0.8); } }
+.fen-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fen-arrows line { stroke: rgba(255, 170, 40, 0.85); stroke-width: 0.16; stroke-linecap: round; stroke-dasharray: 10; stroke-dashoffset: 10;
+  animation: fen-arrow 0.6s ease-out forwards; }
+.fen-arrows marker path { fill: rgba(255, 170, 40, 0.95); }
+@keyframes fen-arrow { to { stroke-dashoffset: 0; } }
+.fen-files { direction: ltr; display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; font-size: 10px; font-weight: 800; opacity: 0.7; padding-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .fen-grid img, .fen-arrows line { animation: none; stroke-dashoffset: 0; } }

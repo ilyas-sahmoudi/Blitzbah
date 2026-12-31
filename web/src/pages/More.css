@@ -60,4 +60,3 @@
   .mt-text small { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .me-card, .more-tile, .more-sub, .pc-trophies span, .pc-banner::after, .pc-level .xp i { animation: none; } }
-.more-sub:has(.book-view) > .more-back { display: none; }

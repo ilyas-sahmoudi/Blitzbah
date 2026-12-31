@@ -1084,5 +1084,20 @@
 "En direct": "Live",
 "Gagne {0} parties contre l’IA": "Win {0} games against the AI",
 "Bats {0} fois l’IA Difficile ou Expert": "Beat the Hard or Expert AI twice",
-"Nouvel An {0}": "New Year {0}"
+"Nouvel An {0}": "New Year {0}",
+"Le champion": "The champion",
+"Inspiré de": "Inspired by",
+"Sommaire": "Contents",
+"Chapitre {n}": "Chapter {n}",
+"Le conseil du livre": "The book's advice",
+"Fin": "The end",
+"Fermer le livre": "Close the book",
+"Les leçons de": "The lessons of",
+"Dans le style de": "In the style of",
+"Adapté par Blitzbah": "Adapted by Blitzbah",
+"Écrit par Blitzbah, inspiré de son style": "Written by Blitzbah, inspired by his style",
+"Touche pour ouvrir": "Tap to open",
+"Page précédente": "Previous page",
+"Page suivante": "Next page",
+"Un livre par thème, chacun avec un grand champion des échecs. Bats l'IA sans aide pour ouvrir les suivants.": "One book per theme, each with a great chess champion. Beat the AI without help to open the next ones."
 }
