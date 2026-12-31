@@ -1,7 +1,7 @@
 // Musique : par défaut, le thème de Blitzbah dans les menus et, pendant les parties, la playlist « Match »
-// (30 morceaux originaux qui suivent le moment de la partie). Aussi : Focus, Sigma et une playlist classique.
-// Les réglages restent dans le navigateur ; le joueur peut choisir une autre ambiance partout.
-export type Mood = 'blitzbah' | 'match' | 'focus' | 'sigma' | 'classique';
+// (30 morceaux originaux qui suivent le moment de la partie). Seulement la musique faite pour Blitzbah.
+// Les réglages restent dans le navigateur ; le joueur peut mettre l'une ou l'autre partout.
+export type Mood = 'blitzbah' | 'match';
 export type Scene = 'game' | 'menu';
 // les moments d'une partie, chacun avec ses 5 morceaux
 export type Moment = 'ouverture' | 'milieu' | 'tension' | 'avantage' | 'finale' | 'zeitnot';
@@ -48,34 +48,10 @@ const BLITZBAH_TRACKS: Track[] = [
 ];
 // </match-tracks>
 
-const classic = (id: string, title: string, by: string): Track => ({ id, mood: 'classique', title, by, src: `/music/${id}.mp3` });
-export const TRACKS: Track[] = [
-  ...BLITZBAH_TRACKS,
-  { id: 'nuit-profonde', mood: 'focus', title: 'Nuit profonde', by: 'Blitzbah', src: '/music/nuit-profonde.mp3' },
-  { id: 'abysse', mood: 'focus', title: 'Abysse', by: 'Blitzbah', src: '/music/abysse.mp3' },
-  { id: 'brume', mood: 'focus', title: 'Brume', by: 'Blitzbah', src: '/music/brume.mp3' },
-  { id: 'clair-de-lune-focus', mood: 'focus', title: 'Clair de lune (Blitzbah Focus)', by: 'Blitzbah, d\u2019après Debussy', src: '/music/clair-de-lune-focus.mp3' },
-  { id: 'sigma', mood: 'sigma', title: 'Sigma', by: 'Blitzbah', src: '/music/sigma.mp3' },
-  classic('clair-de-lune-beethoven', 'Sonate au clair de lune', 'Beethoven'),
-  classic('fur-elise', 'Für Elise', 'Beethoven'),
-  classic('pathetique-2', 'Sonate Pathétique, adagio', 'Beethoven'),
-  classic('prelude-bach', 'Prélude en do majeur', 'Bach'),
-  classic('sonate-20', 'Sonate n° 20, menuet', 'Beethoven'),
-  classic('gymnopedie-1', 'Gymnopédie n° 1', 'Satie'),
-  classic('sonate-17', 'Sonate n° 17, adagio', 'Beethoven'),
-  classic('prelude-goutte', 'Prélude « La goutte d\u2019eau »', 'Chopin'),
-  classic('pathetique-3', 'Sonate Pathétique, rondo', 'Beethoven'),
-  classic('sonate-11', 'Sonate n° 11, thème', 'Mozart'),
-  classic('clair-de-lune-debussy', 'Clair de lune', 'Debussy'),
-  classic('prelude-4', 'Prélude en mi mineur', 'Chopin'),
-  classic('arabesque-1', 'Première arabesque', 'Debussy'),
-];
+export const TRACKS: Track[] = [...BLITZBAH_TRACKS];
 export const MOODS: { id: Mood; label: string; icon: string }[] = [
   { id: 'blitzbah', label: 'Blitzbah', icon: '♞' },
   { id: 'match', label: 'Match', icon: '⚔️' },
-  { id: 'focus', label: 'Focus', icon: '🧠' },
-  { id: 'sigma', label: 'Sigma', icon: '🌑' },
-  { id: 'classique', label: 'Classique', icon: '🎼' },
 ];
 
 export interface MusicPrefs { on: boolean; volume: number; game: Mood; menu: Mood }

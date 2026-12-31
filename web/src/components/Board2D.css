@@ -1,6 +1,6 @@
 .board-frame {
   --size: min(100%, 100cqh);
-  position: relative; width: 100%; aspect-ratio: 1; padding: 4.2%;
+  position: relative; width: 100%; aspect-ratio: 1; padding: 0; direction: ltr;   /* en darija aussi, a1 reste en bas à gauche */
   border-radius: 16px;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.18), transparent 40%),
@@ -10,7 +10,7 @@
               inset 0 0 0 2px rgba(255, 224, 138, 0.35);
 }
 .board {
-  position: relative; width: 100%; height: 100%; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  position: absolute; inset: 4.2%; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
   border-radius: 4px; overflow: hidden; touch-action: none; user-select: none;
   box-shadow: 0 0 0 2px var(--gold-dark), inset 0 0 20px rgba(0, 0, 0, 0.25);
 }

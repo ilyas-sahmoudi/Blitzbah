@@ -18,6 +18,7 @@ import { Missions } from './pages/Missions';
 import { More } from './pages/More';
 import { PlayerProfileHost } from './components/PlayerProfile';
 import { FriendDuelHost } from './components/FriendDuel';
+import { PlacementHost } from './components/PlacementTest';
 import { SeasonFx } from './components/SeasonFx';
 import { ProfileDialog } from './components/ProfileDialog';
 import { Puzzles } from './pages/Puzzles';
@@ -170,6 +171,8 @@ export function App() {
       <ChatPanel handle={!inGame && !choosing} />
       <PlayerProfileHost onEdit={() => setEditProfile(true)} />
       <FriendDuelHost onOnline={startOnline} hidden={inGame} />
+      <PlacementHost hidden={inGame} onPlayLevel={playLevel} onPuzzles={() => openTab('puzzles')}
+                     onLibrary={() => { setMoreView('library'); openTab('more'); }} />
       {!inGame && <SeasonFx />}
       {editProfile && <ProfileDialog onClose={() => setEditProfile(false)} />}
       {accountReady && !introPlaying && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}

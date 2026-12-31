@@ -43,6 +43,9 @@ export function kFactor(elo: number, ratedGames: number) {
   return ratedGames < 30 ? 40 : 20;
 }
 
+// Après le test de niveau, la première partie n'est plus une partie de placement : K normal.
+export const kGames = (ratedGames: number, placed: boolean) => (ratedGames === 0 && placed ? 1 : ratedGames);
+
 // Nouvel Elo après une partie. score : 1 victoire, 0,5 nulle, 0 défaite.
 export function newElo(elo: number, ratedGames: number, opponent: number, score: number) {
   const expected = 1 / (1 + 10 ** ((opponent - elo) / 400));

@@ -2,7 +2,7 @@
 // Le serveur vérifie chaque coup avec le moteur : personne ne peut tricher sur les règles.
 import { engine, type GameState } from './engine';
 import { rewardOnline, type Env } from './index';
-import { newElo, scoreOf } from '../../shared/elo';
+import { kGames, newElo, scoreOf } from '../../shared/elo';
 import { cleanChat } from './filter';
 import { addClanPoints } from './social';
 
@@ -372,12 +372,12 @@ export class GameRoom implements DurableObject {
 
   // Calcul dans shared/elo.ts, le même que contre l'IA
   private async updateElo(white: Player, black: Player, winner: Color | null) {
-    const rows = await this.env.DB.prepare('SELECT id, elo, rated_games FROM users WHERE id IN (?, ?)')
-      .bind(white.id, black.id).all<{ id: string; elo: number; rated_games: number }>();
+    const rows = await this.env.DB.prepare('SELECT id, elo, rated_games, placement_elo FROM users WHERE id IN (?, ?)')
+      .bind(white.id, black.id).all<{ id: string; elo: number; rated_games: number; placement_elo: number | null }>();
     const w = rows.results.find((r) => r.id === white.id)!;
     const b = rows.results.find((r) => r.id === black.id)!;
-    const eloW = newElo(w.elo, w.rated_games, b.elo, scoreOf(winner === null ? null : winner === 'w'));
-    const eloB = newElo(b.elo, b.rated_games, w.elo, scoreOf(winner === null ? null : winner === 'b'));
+    const eloW = newElo(w.elo, kGames(w.rated_games, w.placement_elo !== null), b.elo, scoreOf(winner === null ? null : winner === 'w'));
+    const eloB = newElo(b.elo, kGames(b.rated_games, b.placement_elo !== null), w.elo, scoreOf(winner === null ? null : winner === 'b'));
     const col = (c: Color) => (winner === null ? 'draws' : winner === c ? 'wins' : 'losses');
     await this.env.DB.batch([
       this.env.DB.prepare(`UPDATE users SET elo = ?, rated_games = rated_games + 1, games = games + 1, ${col('w')} = ${col('w')} + 1 WHERE id = ?`).bind(eloW, w.id),

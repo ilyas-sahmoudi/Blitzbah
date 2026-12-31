@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { TERMS_VERSION } from '../pages/Legal';
 import { getProfile, replaceProfile, updateProfile } from './profile';
+import { clearPendingPlacement, pendingPlacement } from './placement';
+import type { PlacementAnswer, PlacementResult } from '../../../shared/placement';
 
 // Compte du joueur : connexion par email ou Google, profil sauvegardé sur le serveur.
 export interface User {
@@ -9,6 +11,7 @@ export interface User {
   // en ligne : elo, ratedGames, games… ; contre l'IA : ai*
   elo: number; ratedGames?: number; needLevel?: boolean; games: number; wins: number; draws: number; losses: number;
   aiElo?: number; aiRatedGames?: number; aiGames?: number; aiWins?: number; aiDraws?: number; aiLosses?: number;
+  placementElo?: number | null;      // test de niveau : null tant qu'il n'est pas fait
   details?: Details;
 }
 export interface Details {
@@ -156,6 +159,20 @@ function applyAccount(reply: AccountReply) {
 function signedIn(reply: AccountReply) {
   legacyToken = null;
   applyAccount(reply);
+  // test de niveau fait en invité : on l'envoie maintenant
+  const pending = pendingPlacement();
+  if (pending && reply.user.placementElo == null) {
+    submitPlacement(pending).then((r) => placementListeners.forEach((f) => f(r)), () => {}).finally(clearPendingPlacement);
+  } else if (pending) clearPendingPlacement();
+}
+
+// Test de niveau : le serveur recorrige et fixe l'Elo de départ (une seule fois)
+const placementListeners = new Set<(r: PlacementResult) => void>();
+export const onPlacementSaved = (f: (r: PlacementResult) => void) => { placementListeners.add(f); return () => { placementListeners.delete(f); }; };
+export async function submitPlacement(answers: PlacementAnswer[]) {
+  const reply = await call<AccountReply & { placement: PlacementResult }>('/placement', { method: 'POST', body: JSON.stringify({ answers }) });
+  applyAccount(reply);
+  return reply.placement;
 }
 
 export async function register(email: string, name: string, password: string) {

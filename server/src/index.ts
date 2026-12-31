@@ -1,7 +1,8 @@
 // API des comptes Blitzbah : inscription, connexion (email ou Google) et sauvegarde du profil.
 import { apply, GIFT_FOR_ALL, newWallet, pickSpin, sanitizeGuest, TROPHIES, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS, findItem } from '../../shared/catalog';
-import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
+import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, kGames, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
+import { gradePlacement } from '../../shared/placement';
 import puzzlesData from '../../web/public/puzzles.json';
 import { engine } from './engine';
 import { Lobby, newCode } from './lobby';
@@ -191,11 +192,11 @@ async function renewSession(env: Env, req: Request, me: Awaited<ReturnType<typeo
 async function account(env: Env, userId: string) {
   const user = await env.DB.prepare(
     `SELECT id, email, name, google_sub, pass_hash, elo, level, rated_games, games, wins, draws, losses,
-            ai_elo, ai_rated_games, ai_games, ai_wins, ai_draws, ai_losses,
+            ai_elo, ai_rated_games, ai_games, ai_wins, ai_draws, ai_losses, placement_elo,
             first_name, gender, birthday, country, city, phone, contact_ok, bio FROM users WHERE id = ?`,
   ).bind(userId).first<{ id: string; email: string | null; name: string; google_sub: string | null; pass_hash: string | null;
       elo: number; level: number | null; rated_games: number; games: number; wins: number; draws: number; losses: number;
-      ai_elo: number; ai_rated_games: number; ai_games: number; ai_wins: number; ai_draws: number; ai_losses: number; first_name: string | null; gender: string | null;
+      ai_elo: number; ai_rated_games: number; ai_games: number; ai_wins: number; ai_draws: number; ai_losses: number; placement_elo: number | null; first_name: string | null; gender: string | null;
       birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
   const welcome = await grantWelcome(env, userId);
   const gift = await grantGiftForAll(env, userId);
@@ -207,6 +208,8 @@ async function account(env: Env, userId: string) {
       // en ligne : elo, ratedGames, games… ; contre l'IA : ai*. Plus de niveau à choisir : la 1re partie place le joueur.
       elo: user!.elo, ratedGames: user!.rated_games, needLevel: false, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
       aiElo: user!.ai_elo, aiRatedGames: user!.ai_rated_games, aiGames: user!.ai_games, aiWins: user!.ai_wins, aiDraws: user!.ai_draws, aiLosses: user!.ai_losses,
+      // test de niveau : fait ou pas, et l'Elo qu'il a donné
+      placementElo: user!.placement_elo,
       details: { firstName: user!.first_name ?? '', gender: user!.gender ?? '', birthday: user!.birthday ?? '', country: user!.country ?? '',
         city: user!.city ?? '', phone: user!.phone ?? '', contactOk: !!user!.contact_ok, bio: user!.bio ?? '' } },
     profile: prof ? await adminify(env, userId, { ...newWallet(), ...JSON.parse(prof.data) }) : null,
@@ -541,12 +544,12 @@ interface BotGame { level: number; color: 'w' | 'b'; win: boolean | null; line: 
 async function saveBotGame(env: Env, userId: string, g: BotGame) {
   const moves = g.line.join(' ');
   // classement IA, séparé du classement en ligne
-  const me = (await env.DB.prepare('SELECT ai_elo AS elo, ai_rated_games AS rated_games FROM users WHERE id = ?').bind(userId).first<{ elo: number; rated_games: number }>())!;
+  const me = (await env.DB.prepare('SELECT ai_elo AS elo, ai_rated_games AS rated_games, placement_elo FROM users WHERE id = ?').bind(userId).first<{ elo: number; rated_games: number; placement_elo: number | null }>())!;
   let rated = g.rated;
   // la même partie renvoyée une deuxième fois ne rapporte rien
   if (rated && g.win !== false && await env.DB.prepare('SELECT 1 FROM games WHERE (white_id = ? OR black_id = ?) AND moves = ?')
     .bind(userId, userId, moves).first()) rated = false;
-  const elo = rated ? newElo(me.elo, me.rated_games, BOT_ELO[g.level], scoreOf(g.win)) : me.elo;
+  const elo = rated ? newElo(me.elo, kGames(me.rated_games, me.placement_elo !== null), BOT_ELO[g.level], scoreOf(g.win)) : me.elo;
   const delta = elo - me.elo;
   const white = g.color === 'w';
   const result = g.win === null ? '1/2-1/2' : g.win === white ? '1-0' : '0-1';
@@ -571,6 +574,20 @@ async function chooseLevel(env: Env, userId: string, v: unknown) {
     .bind(level, level, userId).run();
   if (!meta.changes) throw new HttpError(409, 'Ton niveau est déjà fixé : ton Elo évolue maintenant avec tes parties.');
   return account(env, userId);
+}
+
+// Test de niveau : le serveur recorrige les 10 réponses avec shared/placement.ts. L'Elo trouvé devient l'Elo de départ
+// de chaque classement (en ligne, contre l'IA) où le joueur n'a encore aucune partie classée. Une seule fois.
+async function placement(env: Env, userId: string, b: Record<string, unknown>) {
+  const result = gradePlacement(b.answers);
+  if (!result) throw new HttpError(400, 'Réponses du test de niveau invalides.');
+  const { meta } = await env.DB.prepare(
+    `UPDATE users SET placement_elo = ?, elo = CASE WHEN rated_games = 0 THEN ? ELSE elo END,
+            ai_elo = CASE WHEN ai_rated_games = 0 THEN ? ELSE ai_elo END
+     WHERE id = ? AND placement_elo IS NULL`,
+  ).bind(result.elo, result.elo, result.elo, userId).run();
+  if (!meta.changes) throw new HttpError(409, 'Tu as déjà fait le test de niveau.');
+  return { ...(await account(env, userId)), placement: result };
 }
 
 // Récompense d'une partie en ligne, donnée par le serveur lui-même
@@ -726,9 +743,13 @@ async function coach(env: Env, userId: string, b: Record<string, unknown>) {
   const used = await env.DB.prepare('INSERT INTO coach_usage (user_id, day, n) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET n = n + 1 RETURNING n')
     .bind(userId, day).first<{ n: number }>();
   if ((used?.n ?? 0) > COACH_PER_DAY) throw new HttpError(429, `Le coach a déjà répondu à ${COACH_PER_DAY} questions aujourd\u2019hui. Reviens demain !`);
+  const lvl = await env.DB.prepare('SELECT ai_elo, ai_rated_games, placement_elo FROM users WHERE id = ?').bind(userId)
+    .first<{ ai_elo: number; ai_rated_games: number; placement_elo: number | null }>();
+  const known = lvl && (lvl.ai_rated_games > 0 || lvl.placement_elo !== null);
   const system = [
     'Tu es « Coach Blitzbah », le coach d\u2019échecs bienveillant du jeu Blitzbah, pour des joueurs débutants à intermédiaires.',
     COACH_LANG[lang],
+    known ? `Le joueur a environ ${lvl!.ai_elo} Elo : adapte tes mots et tes conseils à ce niveau (moins de 900 : très simple ; plus de 1500 : tu peux parler de plans).` : '',
     'Appuie-toi seulement sur les données de la partie ci-dessous (coups, analyse du moteur, meilleurs coups). N\u2019invente pas de variantes ni de coups.',
     'Explique les idées (développement, sécurité du roi, pièces en prise, centre, finales) avec des phrases courtes. 6 phrases maximum.',
     'Si la question n\u2019a rien à voir avec les échecs ou la partie, ramène gentiment la discussion vers les échecs.',
@@ -856,6 +877,7 @@ async function route(env: Env, req: Request, path: string) {
   if (m === 'POST' && path === '/api/coach') return coach(env, me.id, await body(req));
   if (m === 'PUT' && path === '/api/password') return changePassword(env, req, me);
   if (m === 'PUT' && path === '/api/level') return chooseLevel(env, me.id, (await body(req)).level);
+  if (m === 'POST' && path === '/api/placement') return placement(env, me.id, await body(req));
   if (m === 'PUT' && path === '/api/details') {
     const b = await body(req);
     const text = (v: unknown, max: number) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max) || null;

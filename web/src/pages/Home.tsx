@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { openPlacement, placementWanted } from '../store/placement';
+import '../components/PlacementTest.css';
 import { t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
@@ -107,6 +109,17 @@ export function Home({ play, resume, openTab }: HomeActions) {
         </section>
       )}
       {auth && createPortal(<AuthDialog initialMode={auth} onClose={() => setAuth(null)} />, document.body)}
+
+      {placementWanted(session?.user) && (
+        <button className="placement-card" onClick={openPlacement}>
+          <span className="pc-coach" aria-hidden>🎓</span>
+          <span className="pc-text">
+            <b>{t('Test de niveau avec le coach')}</b>
+            <small>{t('10 positions pour trouver ton vrai Elo de départ, au lieu de commencer au hasard.')}</small>
+          </span>
+          <span className="btn btn-gold">{t('Faire le test')}</span>
+        </button>
+      )}
 
       <section className="home-grid">
         <button className="tile tile-play shine" onClick={play}>

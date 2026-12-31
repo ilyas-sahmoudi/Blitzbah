@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { openPlacement, placementWanted } from '../store/placement';
 import { createPortal } from 'react-dom';
 import { t, useLang } from '../i18n';
 import { useSession } from '../store/auth';
@@ -54,6 +55,7 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
     { id: 'events', icon: '🎆', title: 'Événements', sub: evReady ? 'Une récompense t\u2019attend !' : 'Défis limités, objets uniques', dot: evReady > 0, count: evReady, onClick: () => setView('events') },
     { id: 'spin', icon: '🎡', title: 'Roue de la chance', sub: free ? 'Tour gratuit disponible !' : 'Gagne des skins de pièces', dot: free, onClick: () => setView('spin') },
     { id: 'library', icon: '📚', title: 'Bibliothèque', sub: 'Un livre par thème', onClick: () => setView('library') },
+    { id: 'placement', icon: '🎓', title: 'Test de niveau', sub: 'Le coach trouve ton vrai Elo', dot: placementWanted(session?.user), onClick: openPlacement },
     { id: 'profile', icon: '👤', title: 'Mon profil', sub: 'Avatar, pays, informations', onClick: () => setPanel(session ? 'profile' : 'auth') },
     { id: 'music', icon: '🎵', title: 'Musique', sub: 'Morceaux et volume', onClick: () => setPanel('music') },
     { id: 'theme', icon: '🎨', title: 'Thème', sub: 'Les couleurs de l\u2019appli', onClick: () => setPanel('theme') },

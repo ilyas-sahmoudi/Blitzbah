@@ -50,3 +50,10 @@
 .ai-info { display: flex; flex-direction: column; gap: 5px; }
 .ai-info b { font-size: 18px; }
 .ai-info b small { font-weight: 600; color: var(--gold-2); }
+/* invitation au test de niveau */
+.setup-placement { display: flex; align-items: center; gap: 10px; width: 100%; margin: 4px 0 6px; padding: 10px 12px; border-radius: 12px; text-align: start;
+  color: inherit; font-weight: 600; font-size: 14px; background: rgba(47, 210, 255, 0.12); border: 1px solid rgba(111, 216, 255, 0.4); cursor: pointer; }
+.setup-placement span:first-child { font-size: 22px; }
+.setup-placement span:nth-child(2) { flex: 1; }
+.setup-placement b { color: #6fd8ff; }
+.setup-placement:hover { background: rgba(47, 210, 255, 0.2); }

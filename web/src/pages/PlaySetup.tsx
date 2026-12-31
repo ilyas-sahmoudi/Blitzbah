@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { openPlacement, placementWanted } from '../store/placement';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
 import { toast } from '../components/Toast';
@@ -9,6 +10,7 @@ import { GUEST_START_ELO, useProfile } from '../store/profile';
 import type { OnlineSetup } from '../game/useOnlineGame';
 import { openDuel } from '../store/nav';
 import { call, useSession } from '../store/auth';
+import { t } from '../i18n';
 import './PlaySetup.css';
 
 const TIMES = [
@@ -81,6 +83,14 @@ export function PlaySetup({ onStart, onOnline, onQuick, onClose, initialMode = '
             <span>👥</span><b>À deux</b><small>Même écran</small>
           </button>
         </div>
+
+        {mode !== 'local' && placementWanted(session?.user) && (
+          <button className="setup-placement" onClick={() => { onClose(); openPlacement(); }}>
+            <span aria-hidden>🎓</span>
+            <span>{t('Pas encore de niveau ? Fais le test du coach (5 min) pour commencer à ton vrai Elo.')}</span>
+            <b>→</b>
+          </button>
+        )}
 
         {mode === 'ai' && (
           <>

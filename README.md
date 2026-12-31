@@ -10,11 +10,12 @@ Blitzbah was first called SHMD Chess.
 
 - Play against the AI (several levels), against a friend online, or with two players on the same screen
 - Create an account with email or Google, then climb the ranking with your Elo rating
+- Take the coach's level test (10 adaptive positions) to start at your real Elo instead of a default rating
 - Solve chess puzzles and complete daily missions to earn coins
 - Unlock boards, piece styles and avatars in the shop
 - Switch between a 2D board and a 3D board
 - Pick your theme: matte black, gold, silver, pink or royal blue
-- Listen to calm classical music while you play
+- Listen to Blitzbah's own music: a theme for the menus and a 30-track playlist that follows the moment of the game
 
 ## How it is built
 
@@ -74,8 +75,8 @@ ctest --test-dir desktop/build
 ## Credits
 
 - 2D pieces: "cburnett", Colin M. L. Burnett (Wikimedia Commons), BSD / GPL / GFDL license.
-- 3D pieces (Staunton style), sounds and the song "Sigma": made for this project.
-- Classical music: played from Mutopia Project scores, see `web/public/music/LISEZMOI.txt`.
+- 3D pieces (Staunton style) and sounds: made for this project.
+- Music: the Blitzbah theme and the 30-track "Match" playlist, original music made for this project, see `web/public/music/LISEZMOI.txt`.
 
 ### Second address on Vercel
 
