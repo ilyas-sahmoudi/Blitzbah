@@ -1,29 +1,47 @@
 # Blitzbah
 
-A chess game for the web and for Windows, in one project.
+A chess game I built from scratch: on the web, on your phone and on Windows.
 
-Play it here: **https://blitzbah.vercel.app** (also at https://shmd-chess.pages.dev)
+**Play it here: https://blitzbah.vercel.app** (also at https://shmd-chess.pages.dev). It's free.
 
 Blitzbah was first called SHMD Chess.
 
+![Home page](docs/screenshots/home.jpg)
+
 ## What you can do
 
-- Play against the AI (several levels), against a friend online, or with two players on the same screen
-- Create an account with email or Google, then climb the ranking with your Elo rating
-- Take the coach's level test (10 adaptive positions) to start at your real Elo instead of a default rating
-- Solve chess puzzles and complete daily missions to earn coins
-- Unlock boards, piece styles and avatars in the shop
-- Switch between a 2D board and a 3D board
-- Pick your theme: matte black, gold, silver, pink or royal blue
-- Listen to Blitzbah's own music: a theme for the menus and a 30-track playlist that follows the moment of the game
+- **Play the AI**: 7 levels, from beginner to expert, picked from your Elo. The chess engine is my own, written in C++ and running in the browser with WebAssembly.
+- **Take the level test with the coach**: 10 positions that get harder when you find the move and easier when you miss. The coach explains every answer, then gives you your starting Elo, your strengths and the AI level that fits you.
+- **Get help from the coach**: ask for a hint during a game, and get a full review at the end (accuracy, blunders, mistakes and the best move).
+- **Play online**: rated games with an Elo ranking, challenge a friend with a simple link, chat with your friends, join a clan.
+- **Solve puzzles**: a daily puzzle, mates in 1, 2 or 3, Puzzle Rush, and puzzles made from your own games.
+- **Read the champion books**: five big books, each about a great champion (Capablanca, Steinitz, Morphy, Carlsen, Kasparov), with chapters, animated diagrams and pages that turn.
+- **Customize everything** in the shop: boards (all free), piece styles, avatars, frames and effects.
+- **Come back every day**: daily and weekly missions, a daily gift, a free spin of the lucky wheel, trophies and limited events (like New Year 2027).
+- **Switch between a 2D and a 3D board** in one click.
+- **Use it your way**: French, English or Darija (right to left), five color themes, and music made just for Blitzbah (a theme for the menus and a 30-track playlist that follows the moment of the game).
+- **Same account everywhere**: sign in with email or Google, on PC or on your phone.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Level test with the coach](docs/screenshots/level-test.jpg) | ![Level test result](docs/screenshots/level-result.jpg) |
+| Level test: the coach explains each answer | Your starting Elo and what to work on |
+| ![Game against the AI](docs/screenshots/game.jpg) | ![3D board](docs/screenshots/board-3d.jpg) |
+| A game against the AI, with the coach | The 3D board |
+| ![Coach review](docs/screenshots/coach-review.jpg) | ![Champion book](docs/screenshots/library.jpg) |
+| The coach reviews the whole game | A champion book |
+
+<p align="center"><img src="docs/screenshots/phone.jpg" alt="Blitzbah on a phone" width="260"></p>
 
 ## How it is built
 
 - `engine/`: the C++ engine (rules and AI), shared by the website and the Windows app.
   For the website it is compiled to WebAssembly (`engine/build.sh`).
 - `web/`: the website (React + TypeScript + Vite, Three.js for the 3D board).
-- `server/`: the API for accounts, ranking and online games (Cloudflare Workers + Durable Objects + D1 database).
-- `shared/`: code shared by the website and the server (shop, coins, Elo).
+- `server/`: the API for accounts, ranking, chat and online games (Cloudflare Workers + Durable Objects + D1 database).
+- `shared/`: code shared by the website and the server (shop, coins, Elo, events, the level test).
 - `tools/`: helper scripts (chess puzzles).
 - `desktop/`: the Windows app (C++ / Qt 6), with its own online game server (`desktop/server/`).
 
