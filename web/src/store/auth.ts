@@ -18,11 +18,14 @@ export interface Details {
 // Le jeton de session est dans un cookie HttpOnly posé par le serveur (30 jours) :
 // le JavaScript de la page ne le voit jamais. Ici, on ne garde que le compte, pour l'affichage.
 interface Session { user: User }
-interface AccountReply { user: User; profile: Record<string, unknown> | null; welcome?: { coins: number; gems: number } }
+interface AccountReply { user: User; profile: Record<string, unknown> | null; welcome?: { coins: number; gems: number }; gift?: { coins: number; gems: number } }
 
 // Bonus de bienvenue que le serveur vient de donner : la page l'affiche une fois
 const welcomeListeners = new Set<(b: { coins: number; gems: number }) => void>();
 export const onWelcome = (f: (b: { coins: number; gems: number }) => void) => { welcomeListeners.add(f); return () => { welcomeListeners.delete(f); }; };
+// cadeau pour tous : la même fenêtre, avec son propre texte
+const giftListeners = new Set<(b: { coins: number; gems: number }) => void>();
+export const onGiftForAll = (f: (b: { coins: number; gems: number }) => void) => { giftListeners.add(f); return () => { giftListeners.delete(f); }; };
 
 const API = import.meta.env.VITE_API_URL ?? '/api';
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
@@ -146,6 +149,7 @@ function applyAccount(reply: AccountReply) {
   else updateProfile({ name: reply.user.name });
   setSession({ user: reply.user });
   if (reply.welcome) welcomeListeners.forEach((f) => f(reply.welcome!));
+  if (reply.gift) giftListeners.forEach((f) => f(reply.gift!));
 }
 
 // Après inscription, connexion ou /me : le cookie est posé, l'ancien jeton ne sert plus.

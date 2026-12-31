@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { useSession } from '../store/auth';
 import { levelOf, useProfile } from '../store/profile';
 import { AuthDialog, ProfileMenu } from './AuthDialog';
+import { AnimatedNumber } from './AnimatedNumber';
 import { useClaimable } from '../store/missions';
 import { openDailyGift, useGiftAvailable } from './DailyGift';
 import { useCosmetics } from '../store/shop';
 import { Avatar } from './Avatar';
 import { openChat, useUnread } from '../store/chat';
 import { setShopView } from '../store/nav';
+import { eventsClaimable } from '../store/events';
 import { spinFree } from '../../../shared/economy';
 import './TopBar.css';
 import { LogoBadge } from './LogoBadge';
@@ -34,6 +36,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
   const unread = useUnread();
   const { level, progress } = levelOf(p.xp);
   const free = !!session && spinFree(p);
+  const plusDots = (free ? 1 : 0) + eventsClaimable(p);
   // le « + » mène aux achats (à part, et fermés pour l'instant)
   const openPremium = () => { setShopView('premium'); onTab('shop'); };
   return (
@@ -45,12 +48,12 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
         <div className="currencies">
           <div className="currency" title="Jetons : gagnés en jouant">
             <span className="coin">🪙</span>
-            <b>{p.coins.toLocaleString('fr-FR')}</b>
+            <AnimatedNumber value={p.coins} />
             <button className="plus" aria-label="Obtenir des jetons" onClick={openPremium}>+</button>
           </div>
           <div className="currency" title="Gemmes : récompenses rares">
             <span className="coin">💎</span>
-            <b>{p.gems.toLocaleString('fr-FR')}</b>
+            <AnimatedNumber value={p.gems} />
             <button className="plus" aria-label="Obtenir des gemmes" onClick={openPremium}>+</button>
           </div>
         </div>
@@ -83,7 +86,7 @@ export function TopBar({ tab, onTab }: { tab: Tab | null; onTab: (t: Tab) => voi
             {t.label}
             {t.badge && <span className="tab-badge">{t.badge}</span>}
             {t.id === 'missions' && claimable > 0 && <span className="dot tab-dot" aria-label={`${claimable} récompense(s) à réclamer`}>{claimable}</span>}
-            {t.id === 'more' && free && <span className="dot tab-dot" aria-label="Tour de roue gratuit">1</span>}
+            {t.id === 'more' && plusDots > 0 && <span className="dot tab-dot" aria-label="Tour de roue gratuit">{plusDots}</span>}
           </button>
         ))}
       </nav>

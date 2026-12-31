@@ -73,5 +73,6 @@
   html[dir='rtl'] .banner-art { right: auto; left: 10px; }
 }
 
-.home-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: -6px; }
+.home-extras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: -6px; }
+@media (max-width: 900px) { .home-extras { grid-template-columns: 1fr 1fr; } .home-extras .duel-tile { grid-column: 1 / -1; order: -1; } }
 @media (max-width: 560px) { .home-extras { gap: 10px; } }

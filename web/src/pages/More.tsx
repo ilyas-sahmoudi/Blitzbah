@@ -16,6 +16,8 @@ import { MusicPanel } from '../components/MusicPlayer';
 import { openPlayer } from '../components/PlayerProfile';
 import { ProfileDialog } from '../components/ProfileDialog';
 import { SpinWheel } from '../components/SpinWheel';
+import { Events } from '../components/Events';
+import { eventsClaimable, useNow } from '../store/events';
 import { ThemePicker } from '../components/ThemePicker';
 import { toast } from '../components/Toast';
 import { CONTACT } from './Legal';
@@ -35,6 +37,8 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
   const trophies = TROPHIES.filter((tr) => (p.progress?.total?.[tr.stat] ?? 0) >= tr.goal);
   const country = session?.user.details?.country;
   const free = !!session && spinFree(p);
+  const now = useNow();
+  const evReady = eventsClaimable(p, now);
 
   const invite = async () => {
     const url = location.origin;
@@ -46,7 +50,8 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
     } catch { /* partage annulé */ }
   };
 
-  const tiles: { id: string; icon: string; title: string; sub: string; dot?: boolean; onClick: () => void; hidden?: boolean }[] = [
+  const tiles: { id: string; icon: string; title: string; sub: string; dot?: boolean; count?: number; onClick: () => void; hidden?: boolean }[] = [
+    { id: 'events', icon: '🎆', title: 'Événements', sub: evReady ? 'Une récompense t\u2019attend !' : 'Défis limités, objets uniques', dot: evReady > 0, count: evReady, onClick: () => setView('events') },
     { id: 'spin', icon: '🎡', title: 'Roue de la chance', sub: free ? 'Tour gratuit disponible !' : 'Gagne des skins de pièces', dot: free, onClick: () => setView('spin') },
     { id: 'library', icon: '📚', title: 'Bibliothèque', sub: 'Un livre par thème', onClick: () => setView('library') },
     { id: 'profile', icon: '👤', title: 'Mon profil', sub: 'Avatar, pays, informations', onClick: () => setPanel(session ? 'profile' : 'auth') },
@@ -65,7 +70,7 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
       {view !== 'menu' ? (
         <section className="more-sub panel">
           <button className="btn more-back" onClick={() => setView('menu')}>← Plus</button>
-          {view === 'spin' ? <SpinWheel /> : <Library onPlayLevel={onPlayLevel} />}
+          {view === 'spin' ? <SpinWheel /> : view === 'events' ? <Events /> : <Library onPlayLevel={onPlayLevel} />}
         </section>
       ) : (
         <div className="more-layout">
@@ -94,8 +99,8 @@ export function More({ onPlayLevel, onLegal }: { onPlayLevel: (level: number) =>
           </aside>
           <section className="more-tiles">
             {tiles.filter((x) => !x.hidden).map((x, i) => (
-              <button key={x.id} className={`more-tile ${x.id === 'spin' ? 'shine' : ''}`} style={{ animationDelay: `${i * 45}ms` }} onClick={x.onClick}>
-                {x.dot && <span className="dot tile-dot">1</span>}
+              <button key={x.id} className={`more-tile ${x.id === 'spin' || x.id === 'events' ? 'shine' : ''}`} style={{ animationDelay: `${i * 45}ms` }} onClick={x.onClick}>
+                {x.dot && <span className="dot tile-dot">{x.count ?? 1}</span>}
                 <span className="mt-icon">{x.icon}</span>
                 <span className="mt-text"><b>{x.title}</b><small>{x.sub}</small></span>
               </button>

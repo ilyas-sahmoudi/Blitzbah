@@ -7,6 +7,7 @@ import { AI_COINS as REWARDS } from '../../../shared/economy';
 import { BOT_ELO, closestBotLevel } from '../../../shared/elo';
 import { GUEST_START_ELO, useProfile } from '../store/profile';
 import type { OnlineSetup } from '../game/useOnlineGame';
+import { openDuel } from '../store/nav';
 import { call, useSession } from '../store/auth';
 import './PlaySetup.css';
 
@@ -142,6 +143,7 @@ export function PlaySetup({ onStart, onOnline, onQuick, onClose, initialMode = '
               <p className="muted online-info">Partie classée contre un joueur de ton niveau · ton Elo : <b>{session.user.elo}</b></p>
             ) : (
               <div className="friend-box">
+                <button className="btn btn-gold" onClick={() => { onClose(); openDuel(); }}>👥 Défier un de mes amis</button>
                 <button className="btn btn-violet" onClick={createCode} disabled={busy}>Créer une partie et avoir un code</button>
                 <div className="join-row">
                   <input value={code} maxLength={6} placeholder="CODE" onChange={(e) => setCode(e.target.value.toUpperCase())}

@@ -1,16 +1,50 @@
-/* Panneau de discussion (droite sur ordinateur, plein écran sur téléphone) */
-.chat-layer { position: fixed; inset: 0; z-index: 60; }
-.chat-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); animation: chat-fade 0.2s ease-out; }
+/* Panneau de discussion : un rideau rangé au bord gauche, qu'on tire par sa poignée */
+.curtain { position: fixed; inset: 0; z-index: 45; pointer-events: none; }   /* rangé : sous les fenêtres */
+.curtain.shown { z-index: 60; pointer-events: auto; }
+.chat-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); transition: opacity 0.4s; }
+.curtain.dragging .chat-backdrop { transition: none; }
 .chat-drawer {
-  position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); display: flex; flex-direction: column;
-  border-radius: var(--radius) 0 0 var(--radius); background: var(--panel-solid); padding: 0; overflow: hidden;
-  animation: chat-in 0.25s cubic-bezier(.2, .8, .3, 1);
+  position: absolute; top: 0; left: 0; bottom: 0; width: min(420px, 100vw); display: flex; flex-direction: column;
+  border-radius: 0 var(--radius) var(--radius) 0; background: var(--panel-solid); padding: 0; overflow: visible;
+  transform-origin: left center; will-change: transform;
+  /* en s'ouvrant, le rideau dépasse un peu puis se pose */
+  transition: transform 0.45s cubic-bezier(0.34, 1.35, 0.5, 1);
+  box-shadow: 10px 0 40px rgba(0, 0, 0, 0.55);
 }
-html[dir='rtl'] .chat-drawer { right: auto; left: 0; border-radius: 0 var(--radius) var(--radius) 0; animation-name: chat-in-rtl; }
-@keyframes chat-in { from { transform: translateX(40px); opacity: 0; } }
-@keyframes chat-in-rtl { from { transform: translateX(-40px); opacity: 0; } }
-@keyframes chat-fade { from { opacity: 0; } }
-@media (max-width: 560px) { .chat-drawer { width: 100vw; border-radius: 0; } }
+.curtain:not(.shown) .chat-drawer { box-shadow: none; transition: transform 0.38s cubic-bezier(0.5, 0, 0.75, 0); }
+.curtain.dragging .chat-drawer { transition: none; }
+.chat-drawer > * { position: relative; z-index: 1; }
+/* les plis du tissu : bien visibles quand il bouge, discrets quand il est ouvert */
+.chat-drawer > .curtain-folds { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  opacity: calc(0.25 + (1 - var(--p, 1)) * 0.75); transition: opacity 0.4s;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 14px, rgba(0, 0, 0, 0.16) 22px, rgba(255, 255, 255, 0.035) 30px 44px); }
+/* l'ourlet doré du bord droit, qu'on peut aussi attraper */
+.chat-drawer > .curtain-hem { position: absolute; top: 0; bottom: 0; right: -4px; width: 12px; z-index: 2; cursor: grab; touch-action: none;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: linear-gradient(90deg, var(--gold-dark), var(--gold-2) 55%, var(--gold-dark));
+  box-shadow: inset 2px 0 4px rgba(0, 0, 0, 0.35), 2px 0 6px rgba(0, 0, 0, 0.35); }
+/* la poignée : un onglet qui dépasse du rideau, toujours visible au bord de l'écran */
+.chat-drawer > .curtain-grip { position: absolute; top: 46%; right: -30px; z-index: 3; width: 30px; height: 96px; padding: 8px 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; pointer-events: auto;
+  border-radius: 0 16px 16px 0; cursor: grab; touch-action: none; color: #1a1205;
+  background: linear-gradient(90deg, var(--gold-dark), var(--gold) 45%, var(--gold-2));
+  box-shadow: 4px 4px 16px rgba(0, 0, 0, 0.45), inset -2px 0 0 rgba(255, 255, 255, 0.25); transition: width 0.2s, right 0.2s; }
+.curtain.dragging .curtain-grip, .curtain-grip:active { cursor: grabbing; }
+.curtain-grip:hover { width: 36px; right: -36px; }
+.grip-icon { font-size: 16px; }
+.grip-lines { width: 12px; height: 9px; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0 2px, transparent 2px 4px); border-radius: 2px; }
+.chat-drawer .grip-dot { position: absolute; top: -8px; right: -8px; margin: 0; }
+/* un message non lu : la poignée tire un peu sur le rideau pour attirer l'œil */
+.curtain-grip.calling { animation: grip-call 2.4s ease-in-out infinite; }
+@keyframes grip-call { 0%, 70%, 100% { transform: translateX(0); } 78% { transform: translateX(7px); } 86% { transform: translateX(2px); } 92% { transform: translateX(5px); } }
+@media (max-width: 560px) {
+  .chat-drawer { width: calc(100vw - 30px); }
+  .chat-drawer > .curtain-grip { height: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-drawer, .curtain:not(.shown) .chat-drawer { transition-duration: 0.01s; }
+  .curtain-grip.calling { animation: none; }
+}
 
 .chat-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
 .chat-head h2 { font-size: 20px; margin: 0; }
@@ -133,16 +167,7 @@ html[dir='rtl'] .menu-wrap .menu { right: auto; left: 0; }
 
 /* bouton flottant (téléphone) */
 .chat-fab, .chat-fab-space { display: none; }
-@media (max-width: 600px) {
-  .topbar .chat-btn { display: none; }
-  .chat-fab-space { display: block; height: 78px; flex-shrink: 0; }
-  .chat-fab {
-    display: grid; place-items: center; position: fixed; z-index: 40; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom));
-    width: 54px; height: 54px; border-radius: 50%; font-size: 24px; color: var(--bg-0);
-    background: linear-gradient(180deg, var(--gold-2), var(--gold)); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(0, 0, 0, 0.25);
-  }
-  html[dir='rtl'] .chat-fab { right: auto; left: 16px; }
-  .chat-fab .dot { position: absolute; top: -2px; right: -2px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-    border-radius: 10px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; border: 2px solid var(--bg-0); }
-}
 @media (max-width: 400px) { .clan-actions button { font-size: 12px; padding: 7px 2px; } }
+
+.conv-head .duel-btn { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; background: color-mix(in srgb, var(--gold) 22%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); transition: transform 0.2s; }
+.conv-head .duel-btn:hover { transform: rotate(-12deg) scale(1.08); }

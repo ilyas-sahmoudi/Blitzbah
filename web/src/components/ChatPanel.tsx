@@ -14,6 +14,7 @@ import { useLobby, type Opponent } from '../store/online';
 import { itemById } from '../store/shop';
 import { Avatar } from './Avatar';
 import { toast } from './Toast';
+import { openDuel } from '../store/nav';
 import './ChatPanel.css';
 import { openPlayer } from './PlayerProfile';
 
@@ -30,55 +31,107 @@ function when(at: number) {
 }
 const fail = (e: unknown) => toast((e as Error).message, 'error');
 
-// Sur téléphone, le bouton du chat flotte en bas de l'écran (la barre du haut est déjà pleine).
-export function ChatFab() {
-  const session = useSession();
-  const chat = useChat();
-  const unread = (chat.overview?.dms.reduce((n, d) => n + d.unread, 0) ?? 0) + (chat.overview?.clan?.unread ?? 0);
-  if (!session) return null;
-  return (
-    <>
-      <div className="chat-fab-space" aria-hidden />
-      {!chat.open && (
-        <button className="chat-fab" title="Discussions : amis et clan" onClick={() => openChat()}>
-          💬{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}
-        </button>
-      )}
-    </>
-  );
-}
+// Le chat est un rideau rangé au bord gauche de l'écran : on tire sa poignée (doigt ou souris)
+// pour l'ouvrir, on le repousse vers la gauche pour le fermer. Un simple clic marche aussi.
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-export function ChatPanel() {
+export function ChatPanel({ handle = true }: { handle?: boolean }) {
   const chat = useChat();
   const session = useSession();
   const [, force] = useState(0);
+  const drawer = useRef<HTMLElement>(null);
+  const [p, setP] = useState(chat.open ? 1 : 0);          // 0 = rangé, 1 = ouvert
+  const [dragging, setDragging] = useState(false);
+  const [content, setContent] = useState(chat.open);       // le contenu n'est monté que s'il se voit
+  const drag = useRef<{ x0: number; p0: number; moved: boolean; w: number } | null>(null);
+
+  // ouverture / fermeture demandées ailleurs (bouton 💬, profil d'un ami…)
+  useEffect(() => {
+    if (chat.open) { setContent(true); requestAnimationFrame(() => setP(1)); return; }
+    setP(0);
+    const t = setTimeout(() => setContent(false), 420);
+    return () => clearTimeout(t);
+  }, [chat.open]);
   useEffect(() => {
     if (!chat.open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') closeChat(); };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [chat.open]);
-  if (!chat.open || !session) return null;
+
+  const startDrag = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const w = drawer.current?.offsetWidth || Math.min(420, window.innerWidth);
+    drag.current = { x0: e.clientX, p0: p, moved: false, w };
+    setContent(true);
+    setDragging(true);
+    const move = (ev: PointerEvent) => {
+      const d = drag.current; if (!d) return;
+      const dx = ev.clientX - d.x0;
+      if (Math.abs(dx) > 6) d.moved = true;
+      if (d.moved) setP(clamp(d.p0 + dx / d.w));
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      const d = drag.current; drag.current = null;
+      setDragging(false);
+      if (!d) return;
+      const final = clamp(d.p0 + (ev.clientX - d.x0) / d.w);
+      // un simple clic sur la poignée ouvre ou ferme ; un glissé décide selon la distance
+      const open = !d.moved ? d.p0 < 0.5 : d.p0 < 0.5 ? final > 0.3 : final > 0.7;
+      if (open) { setP(1); if (!chat.open) openChat(); }
+      else { setP(0); if (chat.open) closeChat(); else setTimeout(() => setContent(false), 420); }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+
+  if (!session) return null;
+  if (!handle && !chat.open && p === 0) return null;
   const dmUnread = chat.overview?.dms.reduce((n, d) => n + d.unread, 0) ?? 0;
   const clanUnread = chat.overview?.clan?.unread ?? 0;
+  const unread = dmUnread + clanUnread;
+  // le tissu se tasse un peu quand le rideau est presque rangé, et se déplie en s'ouvrant
+  const style = {
+    '--p': p,
+    // (le décalage tient compte du tassement, pour que la poignée reste collée au bord de l'écran)
+    transform: `translateX(${(p - 1) * (0.9 + 0.1 * p) * 100}%) scaleX(${0.9 + 0.1 * p})`,
+  } as React.CSSProperties;
   return createPortal(
-    <div className="chat-layer">
-      <div className="chat-backdrop" onClick={closeChat} />
-      <aside className="chat-drawer panel" role="dialog" aria-label="Discussions">
-        <header className="chat-head">
-          <h2>💬 Discussions</h2>
-          <button className="icon-x" aria-label="Fermer" onClick={closeChat}>✕</button>
-        </header>
-        <nav className="chat-tabs">
-          <button className={chat.tab === 'friends' ? 'on' : ''} onClick={() => setChatTab('friends')}>
-            Amis{dmUnread > 0 && <span className="dot">{dmUnread}</span>}
-          </button>
-          <button className={chat.tab === 'clan' ? 'on' : ''} onClick={() => setChatTab('clan')}>
-            Clan{clanUnread > 0 && <span className="dot">{clanUnread}</span>}
-          </button>
-        </nav>
-        {!rulesSeen() ? <Rules onOk={() => { acceptRules(); force((n) => n + 1); }} />
-          : chat.tab === 'friends' ? <FriendsSide /> : <ClanSide />}
+    <div className={`curtain ${p > 0 ? 'shown' : ''} ${dragging ? 'dragging' : ''}`}>
+      {p > 0 && <div className="chat-backdrop" style={{ opacity: p }} onClick={closeChat} />}
+      <aside ref={drawer} className="chat-drawer panel" role="dialog" aria-label="Discussions" aria-hidden={p === 0} style={style}>
+        <span className="curtain-folds" aria-hidden />
+        <span className="curtain-hem" aria-hidden onPointerDown={startDrag} />
+        {content && (
+          <>
+            <header className="chat-head" onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) return; startDrag(e); }}>
+              <h2>💬 Discussions</h2>
+              <button className="icon-x" aria-label="Fermer" onClick={closeChat}>✕</button>
+            </header>
+            <nav className="chat-tabs">
+              <button className={chat.tab === 'friends' ? 'on' : ''} onClick={() => setChatTab('friends')}>
+                Amis{dmUnread > 0 && <span className="dot">{dmUnread}</span>}
+              </button>
+              <button className={chat.tab === 'clan' ? 'on' : ''} onClick={() => setChatTab('clan')}>
+                Clan{clanUnread > 0 && <span className="dot">{clanUnread}</span>}
+              </button>
+            </nav>
+            {!rulesSeen() ? <Rules onOk={() => { acceptRules(); force((n) => n + 1); }} />
+              : chat.tab === 'friends' ? <FriendsSide /> : <ClanSide />}
+          </>
+        )}
+        <button className={`curtain-grip ${unread > 0 && p === 0 ? 'calling' : ''}`} onPointerDown={startDrag}
+                aria-label={p > 0 ? t('Fermer la discussion') : t('Ouvrir la discussion')} title={t('Tire pour ouvrir la discussion')}>
+          <span className="grip-lines" aria-hidden />
+          <span className="grip-icon">💬</span>
+          {unread > 0 && <span className="dot grip-dot">{unread > 99 ? '99+' : unread}</span>}
+          <span className="grip-lines" aria-hidden />
+        </button>
       </aside>
     </div>,
     document.body,
@@ -126,6 +179,7 @@ function FriendsSide() {
             <button className="back" aria-label="Retour" onClick={() => setCurrent(null)}>←</button>
             <span className="av-wrap">{face(current, 32)}<i className={`dot-online ${lobby.online.includes(current.id) ? 'on' : ''}`} /></span>
             <b translate="no" className="clickable-name" title={t('Voir le profil')} onClick={() => openPlayer(current.id)}>{current.name}</b>
+            <button className="duel-btn" title={t('Défier en 1 contre 1')} onClick={() => { closeChat(); openDuel(current.id); }}>⚔️</button>
             <PlayerMenu id={current.id} name={current.name} />
           </div>
         )} />

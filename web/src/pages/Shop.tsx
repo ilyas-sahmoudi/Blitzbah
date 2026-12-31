@@ -4,6 +4,7 @@ import { BookReader } from '../components/Book';
 import { Preview } from '../components/ItemPreview';
 import { toast } from '../components/Toast';
 import { takeShopView, type ShopView } from '../store/nav';
+import { FREE_CATS } from '../../../shared/economy';
 import { useProfile } from '../store/profile';
 import {
   buy, CATEGORIES, dailyDeal, equip, ITEMS, itemById, owns, priceOf,
@@ -43,14 +44,16 @@ function Price({ item }: { item: Item }) {
 // Objets qu'on ne peut pas acheter : réservés aux admins, ou à gagner à la roue
 const visible = (p: ReturnType<typeof useProfile>, i: Item) => !i.admin || owns(p, i.id);
 
-function ItemCard({ item, onOpen, onRead, onSpin }: { item: Item; onOpen: () => void; onRead: () => void; onSpin: () => void }) {
+function ItemCard({ item, onOpen, onRead, onSpin, onEvents }: { item: Item; onOpen: () => void; onRead: () => void; onSpin: () => void; onEvents: () => void }) {
   const p = useProfile();
   const mine = owns(p, item.id);
   const equipped = p.equipped[item.cat] === item.id;
   const deal = dailyDeal().item.id === item.id;
+  const gift = FREE_CATS.includes(item.cat) && item.price > 0;   // plateaux offerts à tous
   return (
     <article className={`item-card r-${item.rarity.replace('é', 'e')} ${equipped ? 'equipped' : ''}`} onClick={onOpen}>
-      {(deal || item.tag) && <span className={`ribbon ${deal ? 'deal' : ''}`}>{deal ? '−30 % aujourd\u2019hui' : item.tag}</span>}
+      {gift ? <span className="ribbon gift">🎁 Offert</span>
+        : (deal || item.tag) && <span className={`ribbon ${deal ? 'deal' : ''}`}>{deal ? '−30 % aujourd\u2019hui' : item.tag}</span>}
       <div className="item-preview"><Preview item={item} /></div>
       <div className="item-info">
         <span className="rarity">{item.rarity}</span>
@@ -64,6 +67,8 @@ function ItemCard({ item, onOpen, onRead, onSpin }: { item: Item; onOpen: () => 
           <span className="equipped-label">✓ Équipé</span>
         ) : mine ? (
           <button className="btn btn-violet" onClick={() => { equip(item); toast(t('« {name} » équipé', { name: t(item.name) }), 'ok'); }}>Équiper</button>
+        ) : item.eventOnly ? (
+          <button className="btn spin-only" onClick={onEvents}>🎆 Événement</button>
         ) : item.spinOnly ? (
           <button className="btn spin-only" onClick={onSpin}>🎡 À la roue</button>
         ) : (
@@ -74,7 +79,7 @@ function ItemCard({ item, onOpen, onRead, onSpin }: { item: Item; onOpen: () => 
   );
 }
 
-function BuyDialog({ item, onClose, onSpin }: { item: Item; onClose: () => void; onSpin: () => void }) {
+function BuyDialog({ item, onClose, onSpin, onEvents }: { item: Item; onClose: () => void; onSpin: () => void; onEvents: () => void }) {
   const p = useProfile();
   const price = priceOf(item);
   const balance = p[item.currency];
@@ -90,7 +95,15 @@ function BuyDialog({ item, onClose, onSpin }: { item: Item; onClose: () => void;
         <div className="buy-preview"><Preview item={item} big /></div>
         <h2>{item.name}</h2>
         <p className="muted">{item.desc}</p>
-        {!mine && item.spinOnly ? (
+        {!mine && item.eventOnly ? (
+          <>
+            <p className="missing spin-note">🎆 Cet objet ne se vend pas : il se gagne seulement en finissant un événement.</p>
+            <div className="dialog-buttons">
+              <button className="btn" onClick={onClose}>Fermer</button>
+              <button className="btn btn-gold" onClick={() => { onClose(); onEvents(); }}>Voir les événements</button>
+            </div>
+          </>
+        ) : !mine && item.spinOnly ? (
           <>
             <p className="missing spin-note">🎡 Cet objet ne se vend pas : il se gagne seulement à la roue de la chance.</p>
             <div className="dialog-buttons">
@@ -162,7 +175,7 @@ function Premium({ onBack }: { onBack: () => void }) {
   );
 }
 
-export function Shop({ onSpin }: { onSpin: () => void }) {
+export function Shop({ onSpin, onEvents }: { onSpin: () => void; onEvents: () => void }) {
   const [view, setView] = useState<ShopView>(() => takeShopView());
   useEffect(() => {
     const on = (e: Event) => { setView((e as CustomEvent<ShopView>).detail); takeShopView(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -218,12 +231,12 @@ export function Shop({ onSpin }: { onSpin: () => void }) {
       </nav>
 
       <section className="shop-grid">
-        {items.map((i) => <ItemCard key={i.id} item={i} onOpen={() => setOpen(i)} onRead={() => setReading(true)} onSpin={onSpin} />)}
+        {items.map((i) => <ItemCard key={i.id} item={i} onOpen={() => setOpen(i)} onRead={() => setReading(true)} onSpin={onSpin} onEvents={onEvents} />)}
       </section>
 
       <p className="shop-note muted">Tout s&apos;achète avec les jetons et les gemmes gagnés en jouant. Les objets marqués 🎡 se gagnent à la roue.</p>
 
-      {open && <BuyDialog item={open} onClose={() => setOpen(null)} onSpin={onSpin} />}
+      {open && <BuyDialog item={open} onClose={() => setOpen(null)} onSpin={onSpin} onEvents={onEvents} />}
       {reading && <BookReader onClose={() => setReading(false)} />}
     </main>
   );

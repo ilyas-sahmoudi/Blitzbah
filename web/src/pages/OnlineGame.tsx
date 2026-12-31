@@ -15,6 +15,7 @@ import { refreshAccount } from '../store/auth';
 import { itemById, useCosmetics } from '../store/shop';
 import './Game.css';
 import './OnlineGame.css';
+import { useMatchMusic } from '../game/matchMoment';
 
 type Color = 'w' | 'b';
 
@@ -35,6 +36,9 @@ export function OnlineGame({ setup, onHome, onNewGame }: { setup: OnlineSetup; o
   const [hideResult, setHideResult] = useState(false);
   const chatEnd = useRef<HTMLDivElement>(null);
   const { you, white, black } = g.info;
+  // la musique « Match » suit aussi les parties en ligne
+  useMatchMusic({ fen: g.state?.fen, plies: g.moves.length, check: !!g.state?.check && !g.result,
+    myClock: g.info.base > 0 && you && g.phase === 'playing' ? g.clocks[you] : undefined, myColor: you ?? undefined, finished: !!g.result });
   const review = useReview(g.moves);
   const sound = useSound();
   const [drawing, setDrawing] = useState(false);

@@ -4,6 +4,13 @@ Musique et sons de SHMD Chess
 Aucun enregistrement du commerce : tout est joué par le synthétiseur du projet
 (web/tools/audio). Les compositeurs sont dans le domaine public.
 
+Musique originale de Blitzbah (tools/audio/match/make-music.py)
+  blitzbah-theme.mp3            « Blitzbah », le thème de l'appli (menus)
+  match/*.mp3                   la playlist « Match » : 30 morceaux originaux, 5 par moment de la partie
+                                (ouverture, milieu de partie, tension, avantage, finale, zeitnot).
+                                Composés par des règles (gamme, accords, motifs) et joués par de petits
+                                instruments de synthèse écrits pour le projet : aucun échantillon.
+
 Créés pour SHMD Chess
   sigma.mp3                     morceau original
   nuit-profonde.mp3, abysse.mp3, brume.mp3

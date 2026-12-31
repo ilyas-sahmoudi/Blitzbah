@@ -1,0 +1,188 @@
+[
+ {
+  "id": "blitzbah-theme",
+  "title": "Blitzbah (thème)",
+  "moment": "theme",
+  "bpm": 92
+ },
+ {
+  "id": "ouverture-1",
+  "title": "Premiers pas",
+  "moment": "ouverture",
+  "bpm": 76
+ },
+ {
+  "id": "ouverture-2",
+  "title": "Aube sur l’échiquier",
+  "moment": "ouverture",
+  "bpm": 72
+ },
+ {
+  "id": "ouverture-3",
+  "title": "Le pion avance",
+  "moment": "ouverture",
+  "bpm": 82
+ },
+ {
+  "id": "ouverture-4",
+  "title": "Cavalier curieux",
+  "moment": "ouverture",
+  "bpm": 80
+ },
+ {
+  "id": "ouverture-5",
+  "title": "Matin calme",
+  "moment": "ouverture",
+  "bpm": 70
+ },
+ {
+  "id": "milieu-1",
+  "title": "Plan de jeu",
+  "moment": "milieu",
+  "bpm": 92
+ },
+ {
+  "id": "milieu-2",
+  "title": "Le centre",
+  "moment": "milieu",
+  "bpm": 96
+ },
+ {
+  "id": "milieu-3",
+  "title": "Manœuvres",
+  "moment": "milieu",
+  "bpm": 90
+ },
+ {
+  "id": "milieu-4",
+  "title": "Fil tendu",
+  "moment": "milieu",
+  "bpm": 98
+ },
+ {
+  "id": "milieu-5",
+  "title": "Structure de pions",
+  "moment": "milieu",
+  "bpm": 94
+ },
+ {
+  "id": "tension-1",
+  "title": "Échec !",
+  "moment": "tension",
+  "bpm": 108
+ },
+ {
+  "id": "tension-2",
+  "title": "Clouage",
+  "moment": "tension",
+  "bpm": 104
+ },
+ {
+  "id": "tension-3",
+  "title": "Sous pression",
+  "moment": "tension",
+  "bpm": 112
+ },
+ {
+  "id": "tension-4",
+  "title": "Le roi en danger",
+  "moment": "tension",
+  "bpm": 100
+ },
+ {
+  "id": "tension-5",
+  "title": "Fourchette",
+  "moment": "tension",
+  "bpm": 116
+ },
+ {
+  "id": "avantage-1",
+  "title": "Avantage",
+  "moment": "avantage",
+  "bpm": 108
+ },
+ {
+  "id": "avantage-2",
+  "title": "Le vent tourne",
+  "moment": "avantage",
+  "bpm": 112
+ },
+ {
+  "id": "avantage-3",
+  "title": "Attaque royale",
+  "moment": "avantage",
+  "bpm": 116
+ },
+ {
+  "id": "avantage-4",
+  "title": "Couronne",
+  "moment": "avantage",
+  "bpm": 104
+ },
+ {
+  "id": "avantage-5",
+  "title": "Élan",
+  "moment": "avantage",
+  "bpm": 110
+ },
+ {
+  "id": "finale-1",
+  "title": "Finale",
+  "moment": "finale",
+  "bpm": 70
+ },
+ {
+  "id": "finale-2",
+  "title": "Dernier pion",
+  "moment": "finale",
+  "bpm": 66
+ },
+ {
+  "id": "finale-3",
+  "title": "Roi actif",
+  "moment": "finale",
+  "bpm": 74
+ },
+ {
+  "id": "finale-4",
+  "title": "Opposition",
+  "moment": "finale",
+  "bpm": 68
+ },
+ {
+  "id": "finale-5",
+  "title": "Promotion",
+  "moment": "finale",
+  "bpm": 72
+ },
+ {
+  "id": "zeitnot-1",
+  "title": "Zeitnot",
+  "moment": "zeitnot",
+  "bpm": 140
+ },
+ {
+  "id": "zeitnot-2",
+  "title": "Drapeau",
+  "moment": "zeitnot",
+  "bpm": 146
+ },
+ {
+  "id": "zeitnot-3",
+  "title": "Dernières secondes",
+  "moment": "zeitnot",
+  "bpm": 136
+ },
+ {
+  "id": "zeitnot-4",
+  "title": "Course contre la montre",
+  "moment": "zeitnot",
+  "bpm": 150
+ },
+ {
+  "id": "zeitnot-5",
+  "title": "Blitz",
+  "moment": "zeitnot",
+  "bpm": 144
+ }
+]

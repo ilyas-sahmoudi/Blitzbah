@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { createPortal } from 'react-dom';
 import { AuthDialog } from '../components/AuthDialog';
 import { useSession } from '../store/auth';
 import { DAILY_PUZZLE, spinFree } from '../../../shared/economy';
 import { useProfile } from '../store/profile';
-import { setMoreView } from '../store/nav';
+import { openDuel, setMoreView } from '../store/nav';
 import { BOOKS } from '../data/books';
+import { isLive } from '../../../shared/events';
+import { countdown, goalClaimed, useEvents } from '../store/events';
 import { ITEMS } from '../../../shared/catalog';
 import { useClaimable, useMissions } from '../store/missions';
 import './Home.css';
@@ -37,13 +39,18 @@ export function Home({ play, resume, openTab }: HomeActions) {
   const profile = useProfile();
   const free = !!session && spinFree(profile);
   const books = BOOKS.filter((b) => b.level === null || (profile.beaten ?? []).includes(b.level)).length;
-  const openMore = (v: 'spin' | 'library') => { setMoreView(v); openTab('more'); };
+  const openMore = (v: 'spin' | 'library' | 'events') => { setMoreView(v); openTab('more'); };
+  const { now, events } = useEvents();
+  const ev = events.find((e) => isLive(e, now));
   const done = daily.filter((m) => m.done).length;
   const next = daily.find((m) => !m.done) ?? daily.find((m) => !m.claimed);
   const reward = (m: { coins: number; gems?: number }) => `${m.coins} 🪙` + (m.gems ? ` et ${m.gems} 💎` : '');
-  const promo = ITEMS.find((i) => i.oldPrice && i.oldPrice > i.price);
+  const promo = ITEMS.find((i) => i.oldPrice && i.oldPrice > i.price && i.cat !== 'board');   // les plateaux sont offerts
   const money = (n: number, c: string) => `${n} ${c === 'gems' ? '💎' : '🪙'}`;
   const slides: Slide[] = [
+    ...(ev ? [{ key: 'event', kicker: `${t('Événement')} · ${countdown(ev, now)}`, title: t(ev.name),
+      text: `${t(ev.desc)} ${t('{n} / {total} objectifs', { n: ev.goals.filter((g) => goalClaimed(profile, ev, g.id)).length, total: ev.goals.length })}.`,
+      action: 'Voir l\u2019événement', art: ev.icon, onClick: () => openMore('events') }] : []),
     ...(resume ? [{ key: 'resume', kicker: 'Partie en cours', title: 'Reprendre la partie', text: 'Votre adversaire vous attend. Retournez sur l\u2019échiquier.', action: 'Reprendre', art: '♟', onClick: resume }] : []),
     next
       ? { key: 'mission', kicker: `Mission du jour · ${done} / ${daily.length}`, title: next.text, text: next.done ? 'Mission réussie : ta récompense t\u2019attend.' : `Récompense : ${reward(next)}. Les missions changent chaque jour à minuit.`, action: next.done ? 'Réclamer' : 'Voir les missions', art: '🎯', onClick: () => openTab('missions') }
@@ -54,6 +61,7 @@ export function Home({ play, resume, openTab }: HomeActions) {
   ];
   const [index, setIndex] = useState(0);
   const slide = slides[index % slides.length];
+  const swipe = useRef<number | null>(null);   // glisser la bannière au doigt
 
   useEffect(() => {
     const timer = setInterval(() => setIndex((i) => (i + 1) % slides.length), 6000);
@@ -62,7 +70,12 @@ export function Home({ play, resume, openTab }: HomeActions) {
 
   return (
     <main className="home">
-      <section className="banner panel shine" key={slide.key} onClick={slide.onClick}>
+      <section className="banner panel shine" key={slide.key} onClick={slide.onClick}
+               onPointerDown={(e) => { swipe.current = e.clientX; }}
+               onPointerUp={(e) => {
+                 const dx = e.clientX - (swipe.current ?? e.clientX); swipe.current = null;
+                 if (Math.abs(dx) > 50) { e.stopPropagation(); setIndex((i) => (i + (dx < 0 ? 1 : slides.length - 1)) % slides.length); }
+               }}>
         <div className="banner-text">
           <span className="kicker">{slide.kicker}</span>
           <h1>{slide.title}</h1>
@@ -85,7 +98,7 @@ export function Home({ play, resume, openTab }: HomeActions) {
           <span className="guest-icon">👤</span>
           <div className="guest-text">
             <b>Tu joues en invité</b>
-            <span>Crée ton compte gratuit : <b className="gold-text">2 000 🪙 et 200 💎 offerts</b>, tu entres dans le classement et tu joues avec tes amis.</span>
+            <span>Crée ton compte gratuit : <b className="gold-text">12 000 🪙 et 2 200 💎 offerts</b>, tu entres dans le classement et tu joues avec tes amis.</span>
           </div>
           <div className="guest-actions">
             <button className="btn btn-gold" onClick={() => setAuth('register')}>Créer un compte</button>
@@ -124,6 +137,10 @@ export function Home({ play, resume, openTab }: HomeActions) {
           {free && <span className="dot tile-dot">1</span>}
           <span className="mt-icon">🎡</span>
           <span className="mt-text"><b>Roue de la chance</b><small>{free ? 'Ton tour gratuit du jour t\u2019attend !' : 'Gagne des pièces, des effets et des cadres'}</small></span>
+        </button>
+        <button className="more-tile duel-tile" onClick={() => openDuel()}>
+          <span className="mt-icon">⚔️</span>
+          <span className="mt-text"><b>1 contre 1 avec un ami</b><small>Défie un ami ou envoie-lui un lien</small></span>
         </button>
         <button className="more-tile" onClick={() => openMore('library')}>
           <span className="mt-icon">📚</span>

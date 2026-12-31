@@ -38,8 +38,10 @@ export async function spinWheel(paid: boolean): Promise<SpinResult | null> {
   if (!session) { toast('Connecte-toi pour tourner la roue.', 'error'); return null; }
   try {
     const r = await call<{ profile: Partial<Profile>; spin: SpinResult }>('/act', { method: 'POST', body: JSON.stringify({ type: 'spin', paid }) });
-    // le profil est mis à jour à la fin de l'animation (le lot reste une surprise)
+    // Le prix du tour et le tour gratuit utilisé comptent tout de suite ;
+    // le lot (objet ou jetons gagnés) arrive à la fin de l'animation, pour garder la surprise.
     pendingSpinProfile = { ...r.profile, name: session.user.name };
+    updateProfile({ coins: (r.profile.coins ?? getProfile().coins) - (r.spin.coins ?? 0), gems: r.profile.gems ?? getProfile().gems, spin: r.profile.spin });
     return r.spin;
   } catch (e) {
     toast((e as Error).message, 'error');
@@ -47,6 +49,7 @@ export async function spinWheel(paid: boolean): Promise<SpinResult | null> {
   }
 }
 let pendingSpinProfile: Partial<Profile> | null = null;
+// appelé à la fin de l'animation, ou si on quitte la roue avant (le lot n'est jamais perdu)
 export function revealSpin() {
   if (pendingSpinProfile) replaceProfile(pendingSpinProfile);
   pendingSpinProfile = null;

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './components/Avatar';
 import { DailyGift } from './components/DailyGift';
-import { ChatFab, ChatPanel } from './components/ChatPanel';
+import { toast } from './components/Toast';
+import { ChatPanel } from './components/ChatPanel';
 import { useWelcomeBonus, WelcomeBonus } from './components/WelcomeBonus';
 import { useIntroPlaying } from './components/Intro';
 import { Toasts } from './components/Toast';
@@ -16,6 +17,8 @@ import { LegalDialog } from './pages/Legal';
 import { Missions } from './pages/Missions';
 import { More } from './pages/More';
 import { PlayerProfileHost } from './components/PlayerProfile';
+import { FriendDuelHost } from './components/FriendDuel';
+import { SeasonFx } from './components/SeasonFx';
 import { ProfileDialog } from './components/ProfileDialog';
 import { Puzzles } from './pages/Puzzles';
 import { OnlineGame } from './pages/OnlineGame';
@@ -113,6 +116,19 @@ export function App() {
   const startAI = (setup: Setup) => { setGame({ kind: 'ai', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   const startOnline = (setup: OnlineSetup) => { setGame({ kind: 'online', setup, id: Date.now() }); setInGame(true); setChoosing(false); };
   useEffect(() => onMatch((m) => startOnline({ code: m.code })), []);
+  // lien d'invitation (…/?join=CODE) : on rejoint la partie dès qu'on est connecté
+  const [joinCode] = useState(() => {
+    const c = new URLSearchParams(location.search).get('join')?.toUpperCase() ?? '';
+    if (c) history.replaceState(null, '', location.pathname);
+    return /^[A-Z0-9]{6}$/.test(c) ? c : '';
+  });
+  const [joinDone, setJoinDone] = useState(false);
+  useEffect(() => {
+    if (!joinCode || joinDone || !accountReady) return;
+    if (!session) { toast('Connecte-toi pour rejoindre la partie de ton ami.', 'error'); return; }
+    setJoinDone(true);
+    startOnline({ code: joinCode });
+  }, [joinCode, joinDone, accountReady, session?.user.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const playLevel = (level: number) => startAI({ mode: 'ai', level, color: Math.random() < 0.5 ? 'w' : 'b', base: 300, inc: 3 });
 
   const inv = lobby.invite;
@@ -128,7 +144,7 @@ export function App() {
       ) : tab === 'home' ? (
         <Home play={() => setChoosing('ai')} resume={game ? () => setInGame(true) : null} openTab={openTab} />
       ) : tab === 'shop' ? (
-        <Shop onSpin={() => { setMoreView('spin'); openTab('more'); }} />
+        <Shop onSpin={() => { setMoreView('spin'); openTab('more'); }} onEvents={() => { setMoreView('events'); openTab('more'); }} />
       ) : tab === 'missions' ? (
         <Missions onPlayLevel={playLevel} />
       ) : tab === 'puzzles' ? (
@@ -151,10 +167,11 @@ export function App() {
       )}
       <Searching onBot={startAI} />
       <WelcomeBonus bonus={introPlaying ? null : welcome} onClose={closeWelcome} />
-      <ChatPanel />
+      <ChatPanel handle={!inGame && !choosing} />
       <PlayerProfileHost onEdit={() => setEditProfile(true)} />
+      <FriendDuelHost onOnline={startOnline} hidden={inGame} />
+      {!inGame && <SeasonFx />}
       {editProfile && <ProfileDialog onClose={() => setEditProfile(false)} />}
-      {!inGame && <ChatFab />}
       {accountReady && !introPlaying && !welcome && !inGame && !choosing && !inv && !lobby.queue && <DailyGift />}
       {inv && (
         <div className="overlay">

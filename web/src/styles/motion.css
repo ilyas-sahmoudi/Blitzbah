@@ -34,8 +34,10 @@ main.home, main.shop, main.more, main.missions, main.puzzles, main.ranking, main
 /* pastilles rouges : elles respirent pour attirer l'œil */
 .dot { animation: dot-pulse 1.8s ease-in-out infinite; }
 
-/* compteurs de jetons et de gemmes : petit saut quand ils changent */
-.currency b { display: inline-block; animation: bump 0.45s ease-out; }
+/* compteurs de jetons et de gemmes : ils défilent, verts quand ils montent, rouges quand ils baissent */
+.currency b.count { display: inline-block; transition: color 0.3s, transform 0.3s; font-variant-numeric: tabular-nums; }
+.currency b.count.up { color: #5ee08f; transform: scale(1.12); }
+.currency b.count.down { color: #ff7a8a; transform: scale(0.94); }
 
 /* onglet actif : petit rebond */
 .tab { transition: background 0.25s, color 0.25s; }
@@ -54,5 +56,31 @@ main.home, main.shop, main.more, main.missions, main.puzzles, main.ranking, main
 
 @media (prefers-reduced-motion: reduce) {
   main.home, main.shop, main.more, main.missions, main.puzzles, main.ranking, main.ranking-page,
-  .home-grid .tile, .home-extras .more-tile, .dot, .currency b, .tab.active, .shop-grid .item-card, .overlay > .dialog { animation: none !important; }
+  .home-grid .tile, .home-extras .more-tile, .dot, .tab.active, .shop-grid .item-card, .overlay > .dialog { animation: none !important; }
+}
+.home-extras .more-tile:nth-child(3) { animation-delay: 400ms; }
+
+/* bannière de l'accueil : le texte glisse, l'image arrive en rebondissant à chaque changement */
+.banner .banner-text > * { animation: slide-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.banner .banner-text > :nth-child(2) { animation-delay: 60ms; }
+.banner .banner-text > :nth-child(3) { animation-delay: 120ms; }
+.banner .banner-text > :nth-child(4) { animation-delay: 180ms; }
+@keyframes slide-in { from { opacity: 0; transform: translateX(-28px); } }
+[dir='rtl'] .banner .banner-text > * { animation-name: slide-in-rtl; }
+@keyframes slide-in-rtl { from { opacity: 0; transform: translateX(28px); } }
+.banner .banner-art { animation: art-in 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both, floaty 4s 0.7s ease-in-out infinite; }
+@keyframes art-in { from { opacity: 0; transform: scale(0.4) rotate(-20deg); } }
+.banner .kicker { position: relative; overflow: hidden; }
+.banner .kicker::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
+  animation: pp-shine 3s ease-in-out infinite; }
+
+/* tuiles de l'accueil : un léger balancement de l'icône, comme une carte de jeu vivante */
+.home-grid .tile .tile-icon { animation: icon-bob 3.6s ease-in-out infinite; }
+.home-grid .tile:nth-child(2) .tile-icon { animation-delay: 0.6s; }
+.home-grid .tile:nth-child(3) .tile-icon { animation-delay: 1.2s; }
+.home-grid .tile:nth-child(4) .tile-icon { animation-delay: 1.8s; }
+@keyframes icon-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .banner .banner-text > *, .banner .banner-art, .banner .kicker::after, .home-grid .tile .tile-icon { animation: none !important; }
 }

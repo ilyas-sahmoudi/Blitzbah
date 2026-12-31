@@ -1,5 +1,5 @@
 // Petites demandes de navigation entre pages (ouvrir l'onglet Plus sur la roue, la boutique sur les achats…)
-export type MoreView = 'menu' | 'library' | 'spin';
+export type MoreView = 'menu' | 'library' | 'spin' | 'events';
 export type ShopView = 'items' | 'premium';
 let moreView: MoreView = 'menu';
 let shopView: ShopView = 'items';
@@ -12,3 +12,5 @@ export const takeShopView = () => { const v = shopView; shopView = 'items'; retu
 let pendingBook: string | null = null;
 export const setPendingBook = (id: string | null) => { pendingBook = id; };
 export const takePendingBook = () => { const v = pendingBook; pendingBook = null; return v; };
+// fenêtre « 1 contre 1 avec un ami », ouverte depuis l'accueil, le chat ou un profil
+export const openDuel = (friendId?: string) => emit('blitz-duel', friendId ?? '');

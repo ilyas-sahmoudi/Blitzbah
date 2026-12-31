@@ -6,6 +6,7 @@ import { levelOf } from '../store/profile';
 import { itemById } from '../store/shop';
 import { countryName, flagOf } from '../data/countries';
 import { Avatar } from './Avatar';
+import { openDuel } from '../store/nav';
 import './PlayerProfile.css';
 
 interface PublicProfile {
@@ -77,6 +78,7 @@ export function PlayerProfile({ id, onClose, onEdit }: { id: string; onClose: ()
             <div className="dialog-buttons">
               <button className="btn" onClick={onClose}>Fermer</button>
               {mine && onEdit && <button className="btn btn-gold" onClick={() => { onClose(); onEdit(); }}>Modifier mon profil</button>}
+              {!mine && session && <button className="btn btn-gold" onClick={() => { onClose(); openDuel(p.id); }}>⚔️ Défier</button>}
             </div>
           </>
         )}

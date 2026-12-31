@@ -135,3 +135,4 @@
 .spin-note { color: var(--gold-2) !important; }
 @media (max-width: 720px) { .premium-pass { flex-wrap: wrap; } .pass-art { font-size: 42px; } }
 @media (prefers-reduced-motion: reduce) { .premium-pass, .premium .pack, .pass-art { animation: none; } }
+.ribbon.gift { background: linear-gradient(135deg, var(--gold-dark), var(--gold)); color: #1a1205; }

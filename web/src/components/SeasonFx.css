@@ -1,0 +1,9 @@
+.season-snow { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.season-snow i { position: absolute; top: -24px; font-style: normal; color: #fff; text-shadow: 0 0 6px rgba(190, 230, 255, 0.9);
+  animation: season-fall linear infinite; will-change: transform; }
+@keyframes season-fall {
+  0% { transform: translate3d(0, -5vh, 0) rotate(0); }
+  50% { transform: translate3d(3vw, 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(-2vw, 105vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .season-snow { display: none; } }

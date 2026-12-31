@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { askAI } from '../engine/ai';
 import { loadEngine, type Engine, type GameState } from '../engine/wasm';
 import { aiReward } from '../../../shared/economy';
+import { coinBoost } from '../../../shared/events';
 import { BOT_ELO, newElo, scoreOf } from '../../../shared/elo';
 import { getSession, refreshAccount } from '../store/auth';
 import { getProfile, GUEST_START_ELO, updateProfile } from '../store/profile';
@@ -70,6 +71,7 @@ export function useGame(setup: Setup) {
     if (setup.mode === 'ai') {
       win = winner === null ? null : winner === setup.color;
       ({ coins, xp } = aiReward(setup.level, win, usedHelp.current));
+      coins *= coinBoost();   // week-end double jetons
     }
     // le serveur rejoue la partie avant de donner quoi que ce soit
     act({ type: 'game', mode: setup.mode === 'ai' ? 'ai' : 'local', level: setup.level, win, helped: usedHelp.current,

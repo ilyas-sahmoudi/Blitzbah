@@ -30,6 +30,7 @@ export interface Item {
   effect?: string;     // nom de classe CSS de l'effet
   admin?: boolean;     // réservé aux comptes admin (ex. le logo du jeu)
   spinOnly?: boolean;  // ne se gagne qu'à la roue, jamais vendu
+  eventOnly?: boolean; // ne se gagne qu'en finissant un événement, jamais vendu
 }
 
 export const ITEMS: Item[] = [
@@ -118,6 +119,12 @@ export const ITEMS: Item[] = [
   { id: 'effect-etoiles', cat: 'effect', name: 'Étoiles filantes', desc: 'Des étoiles bleues jaillissent à chaque coup. Seulement à la roue.', price: 0, currency: 'coins', rarity: 'légendaire', spinOnly: true, effect: 'stars' },
   { id: 'frame-galaxie', cat: 'frame', name: 'Galaxie', desc: 'Un cadre cosmique qui tourne lentement. Seulement à la roue.', price: 0, currency: 'coins', rarity: 'légendaire', spinOnly: true, frame: 'galaxy' },
 
+  // Objets d'événement : seulement en finissant tous les objectifs d'un événement
+  { id: 'frame-feux', cat: 'frame', name: 'Feu d\u2019artifice', desc: 'Des étincelles dorées autour de l\u2019avatar. Événement du Nouvel An 2027.', price: 0, currency: 'coins', rarity: 'légendaire', eventOnly: true, frame: 'fireworks' },
+  { id: 'pieces-couronne', cat: 'pieces', name: 'Couronne d\u2019or', desc: 'Or brillant contre nuit étoilée. Événement « Le défi des rois ».', price: 0, currency: 'coins', rarity: 'légendaire', eventOnly: true,
+    pieces: { w2d: 'sepia(1) saturate(9) hue-rotate(-12deg) brightness(1.05) drop-shadow(0 0 5px rgba(255,200,60,.95))', b2d: 'invert(0.1) sepia(1) saturate(3) hue-rotate(200deg) brightness(0.55) drop-shadow(0 0 3px rgba(120,160,255,.8))',
+      w3d: { color: 0xffcf40, metal: 1, rough: 0.12, emissive: 0x3a2600 }, b3d: { color: 0x101a3a, metal: 0.6, rough: 0.18 } } },
+
   // Effets de victoire
   { id: 'victory-aucun', cat: 'victory', name: 'Sobre', desc: 'Une victoire modeste.', price: 0, currency: 'coins', rarity: 'commun', effect: 'none' },
   { id: 'victory-confettis', cat: 'victory', name: 'Confettis', desc: 'Une pluie de confettis quand tu gagnes.', price: 500, currency: 'coins', rarity: 'rare', effect: 'confetti' },
@@ -149,7 +156,8 @@ export const findItem = (id: string): Item | undefined => ITEMS.find((i) => i.id
 
 // Offre du jour : un objet payant différent chaque jour, à −30 %.
 export function dailyDeal(date = new Date()) {
-  const paid = ITEMS.filter((i) => i.price > 0 && !i.oldPrice && !i.admin && !i.spinOnly);
+  // les plateaux sont offerts : jamais en promo
+  const paid = ITEMS.filter((i) => i.price > 0 && !i.oldPrice && !i.admin && !i.spinOnly && !i.eventOnly && i.cat !== 'board');
   const day = Math.floor(date.getTime() / 86400000);
   const item = paid[(day * 7) % paid.length];
   return { item, price: Math.max(1, Math.round(item.price * 0.7)) };

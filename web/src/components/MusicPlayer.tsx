@@ -1,10 +1,11 @@
 import { chooseMood, setMusicVolume, skipTrack, toggleMusic, useMusic } from '../game/musicEngine';
-import { MOODS, tracksOf } from '../store/music';
+import { MOMENTS, MOODS, tracksOf } from '../store/music';
 import './MusicPlayer.css';
 
 // Commandes de la musique : lecture, ambiance, morceau suivant et volume.
 export function MusicPlayer() {
-  const { prefs, track, status } = useMusic();
+  const { prefs, track, status, moment } = useMusic();
+  const mo = track?.mood === 'match' ? MOMENTS.find((m) => m.id === moment) : undefined;
   const many = !!track && tracksOf(track.mood).length > 1;
   return (
     <div className={`music panel ${status}`}>
@@ -20,6 +21,7 @@ export function MusicPlayer() {
             </button>
           ))}
         </div>
+        {mo && <small className="music-moment" title="La playlist Match suit le moment de la partie">{mo.icon} {mo.label}</small>}
         {track && (
           <div className="music-now">
             {many && <button onClick={() => skipTrack(-1)} aria-label="Morceau précédent">⏮</button>}

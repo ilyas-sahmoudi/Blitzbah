@@ -1,5 +1,5 @@
 // API des comptes Blitzbah : inscription, connexion (email ou Google) et sauvegarde du profil.
-import { apply, newWallet, pickSpin, sanitizeGuest, TROPHIES, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
+import { apply, GIFT_FOR_ALL, newWallet, pickSpin, sanitizeGuest, TROPHIES, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS, findItem } from '../../shared/catalog';
 import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
 import puzzlesData from '../../web/public/puzzles.json';
@@ -198,9 +198,11 @@ async function account(env: Env, userId: string) {
       ai_elo: number; ai_rated_games: number; ai_games: number; ai_wins: number; ai_draws: number; ai_losses: number; first_name: string | null; gender: string | null;
       birthday: string | null; country: string | null; city: string | null; phone: string | null; contact_ok: number; bio: string | null }>();
   const welcome = await grantWelcome(env, userId);
+  const gift = await grantGiftForAll(env, userId);
   const prof = await env.DB.prepare('SELECT data FROM profiles WHERE user_id = ?').bind(userId).first<{ data: string }>();
   return {
     ...(welcome ? { welcome: WELCOME_BONUS } : {}),
+    ...(gift ? { gift: GIFT_FOR_ALL } : {}),
     user: { id: user!.id, email: user!.email, name: user!.name, google: !!user!.google_sub, password: !!user!.pass_hash, admin: isAdmin(env, user!),
       // en ligne : elo, ratedGames, games… ; contre l'IA : ai*. Plus de niveau à choisir : la 1re partie place le joueur.
       elo: user!.elo, ratedGames: user!.rated_games, needLevel: false, games: user!.games, wins: user!.wins, draws: user!.draws, losses: user!.losses,
@@ -229,6 +231,20 @@ async function grantWelcome(env: Env, userId: string) {
   const { meta: ins } = await env.DB.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING')
     .bind(userId, JSON.stringify({ ...w, coins: w.coins + WELCOME_BONUS.coins, gems: w.gems + WELCOME_BONUS.gems, welcome: today }), Date.now()).run();
   return (ins.changes ?? 0) > 0;
+}
+
+// Cadeau pour tous (10 000 jetons + 2 000 gemmes), une seule fois par compte, de la même façon :
+// une seule requête, qui n'ajoute que ces montants et la date, et seulement si le cadeau n'a pas encore été donné.
+async function grantGiftForAll(env: Env, userId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const { meta } = await env.DB.prepare(
+    `UPDATE profiles SET data = json_set(data,
+        '$.coins', COALESCE(json_extract(data, '$.coins'), 100) + ?,
+        '$.gems', COALESCE(json_extract(data, '$.gems'), 5) + ?,
+        '$.allGift', ?), updated_at = ?
+      WHERE user_id = ? AND json_extract(data, '$.allGift') IS NULL`,
+  ).bind(GIFT_FOR_ALL.coins, GIFT_FOR_ALL.gems, today, Date.now(), userId).run();
+  return (meta.changes ?? 0) > 0;
 }
 
 export async function saveProfile(env: Env, userId: string, text: string) {

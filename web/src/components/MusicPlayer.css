@@ -19,3 +19,5 @@
 .music-panel { width: min(340px, calc(100vw - 24px)); }
 .icon-btn.sound-on { border-color: var(--gold); }
 .music-credits { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); text-align: right; }
+
+.music-moment { display: inline-flex; align-self: flex-start; padding: 2px 8px; border-radius: 999px; font-weight: 800; font-size: 11px; background: color-mix(in srgb, var(--gold) 20%, transparent); color: var(--gold-2); animation: rise-in 0.3s both; }

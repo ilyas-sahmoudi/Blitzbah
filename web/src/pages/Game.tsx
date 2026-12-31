@@ -14,6 +14,7 @@ import { MusicPlayer } from '../components/MusicPlayer';
 import { CoachPanel } from '../components/CoachPanel';
 import { toast } from '../components/Toast';
 import { SoundLabel, useGameSounds, useSound } from '../game/sound';
+import { useMatchMusic } from '../game/matchMoment';
 import './Game.css';
 
 
@@ -62,6 +63,12 @@ export function Game({ setup, onNewGame, onRematch, onHome, onNextLevel, onOpenB
   const [coachStart, setCoachStart] = useState(0);
   const outcome = g.result?.outcome ?? null;
   useGameSounds(g.state?.san, outcome);
+  // la musique suit la partie (pendule du joueur : la sienne contre l'IA, celle du trait à deux)
+  const meSide = setup.mode === 'ai' ? setup.color : g.state?.turn;
+  useMatchMusic({ fen: g.state?.fen, plies: g.moves.length, check: !!g.state?.check && !g.result,
+    myClock: setup.base > 0 && meSide ? g.clocks[meSide] : undefined, myColor: setup.mode === 'ai' ? setup.color : undefined,
+    score: setup.mode === 'ai' && !g.evaluation.mate ? g.evaluation.score : setup.mode === 'ai' && g.evaluation.mate ? (g.evaluation.mate > 0 ? 9999 : -9999) : undefined,
+    finished: !!g.result });
   const [score, setScore] = useState(series.get(setup.level) ?? [0, 0] as [number, number]);
   useEffect(() => {
     if (!outcome || setup.mode !== 'ai') return;

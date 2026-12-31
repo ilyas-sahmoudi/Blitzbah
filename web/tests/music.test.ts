@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { DEFAULT_PREFS, nextTrack, parsePrefs, TRACKS, tracksOf } from '../src/store/music.ts';
+import { DEFAULT_PREFS, MOMENTS, nextTrack, parsePrefs, TRACKS, tracksOf, tracksOfMoment } from '../src/store/music.ts';
+import { momentOf } from '../src/game/moment.ts';
 
 const file = (src: string) => new URL('../public' + src, import.meta.url);
 
@@ -16,9 +17,12 @@ test('chaque morceau et chaque son existe, et reste sous 5 Mo', () => {
   assert.equal(new Set(TRACKS.map((t) => t.id)).size, TRACKS.length);
 });
 
-test('ambiance Focus par défaut, en partie et dans les menus', () => {
-  assert.equal(DEFAULT_PREFS.game, 'focus');
-  assert.equal(DEFAULT_PREFS.menu, 'focus');
+test('musique de Blitzbah par défaut : le thème dans les menus, la playlist Match en partie', () => {
+  assert.equal(DEFAULT_PREFS.game, 'match');
+  assert.equal(DEFAULT_PREFS.menu, 'blitzbah');
+  assert.equal(tracksOf('blitzbah').length, 1);
+  assert.equal(tracksOf('match').length, 30);
+  for (const m of MOMENTS) assert.equal(tracksOfMoment(m.id).length, 5, m.id);
   assert.equal(tracksOf('focus').length, 4);
   assert.equal(tracksOf('sigma').length, 1);
   assert.equal(tracksOf('classique').length, 13);
@@ -48,4 +52,22 @@ test('morceau suivant : toute la playlist, puis on recommence, sans changer d\u2
   assert.equal(t.id, list[0].id);
   assert.equal(nextTrack(list[0].id, -1).id, list[list.length - 1].id);
   assert.equal(nextTrack('sigma').id, 'sigma');
+});
+
+test('playlist Match : le morceau suivant reste dans le même moment de la partie', () => {
+  const list = tracksOfMoment('tension');
+  let t = list[0];
+  for (let i = 0; i < list.length; i++) { assert.equal(t.moment, 'tension'); t = nextTrack(t.id); }
+  assert.equal(t.id, list[0].id);
+});
+
+test('moment de la partie', () => {
+  const base = { plies: 0, check: false, finished: false, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
+  assert.equal(momentOf(base), 'ouverture');
+  assert.equal(momentOf({ ...base, plies: 30 }), 'milieu');
+  assert.equal(momentOf({ ...base, plies: 30, check: true }), 'tension');
+  assert.equal(momentOf({ ...base, plies: 30, myClock: 20000 }), 'zeitnot');
+  assert.equal(momentOf({ ...base, plies: 30, myColor: 'w', score: 400 }), 'avantage');
+  assert.equal(momentOf({ ...base, plies: 30, myColor: 'b', score: 400 }), 'tension');
+  assert.equal(momentOf({ ...base, plies: 50, fen: '8/5k2/8/3r4/8/2R5/5K2/8 w - - 0 50' }), 'finale');
 });

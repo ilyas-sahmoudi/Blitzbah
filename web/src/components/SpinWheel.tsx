@@ -37,7 +37,8 @@ export function SpinWheel({ onClose }: { onClose?: () => void }) {
   const [prize, setPrize] = useState<{ item?: Item; coins?: number } | null>(null);
   const [auth, setAuth] = useState(false);
   const raf = useRef(0);
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // quitter la roue pendant qu'elle tourne : le lot est quand même ajouté
+  useEffect(() => () => { cancelAnimationFrame(raf.current); revealSpin(); }, []);
   const left = (['commun', 'rare', 'épique', 'légendaire'] as const).reduce((n, r) => n + spinPool(p, r).length, 0);
 
   const spin = async () => {

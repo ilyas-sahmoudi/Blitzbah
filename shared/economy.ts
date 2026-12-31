@@ -1,6 +1,7 @@
 // Règles de l'économie du jeu : jetons, gemmes, XP, achats, missions, trophées.
 // Le même code tourne dans le navigateur (invité) et sur le serveur (compte), où il fait foi.
 import { DEFAULT_EQUIPPED, ITEMS, findItem, priceOf, type Rarity } from './catalog';
+import { coinBoost, findEvent, liveEvents } from './events';
 
 export type Stat = 'games' | 'wins' | 'aiWins' | 'hardWins' | 'onlineGames' | 'onlineWins' | 'puzzles' | 'rushBest' | 'moves' | 'aiLevels';
 type Counts = Partial<Record<Stat, number>>;
@@ -11,6 +12,7 @@ export interface Progress {
   week: string; weekly: Counts;
   claimed: string[];
   rush?: { start: number; count: number };
+  ev?: Record<string, Counts>;      // compteurs de chaque événement, seulement pendant l'événement
 }
 
 export interface Wallet {
@@ -22,6 +24,7 @@ export interface Wallet {
   myPuzzles?: { id: string; mate: number; moves: string[]; solution: string[]; own?: boolean }[];
   gift?: { last: string; streak: number };     // cadeau du jour : dernier jour récupéré et série (1 à 7)
   welcome?: string;                            // bonus de bienvenue du compte déjà donné (date)
+  allGift?: string;                            // cadeau pour tous (10 000 🪙 + 2 000 💎) déjà donné (date)
   beaten?: number[];                           // Défi des 7 IA : niveaux battus (victoire prouvée, sans aide)
   spin?: { last: string };                     // roue : jour du dernier tour gratuit
 }
@@ -74,6 +77,8 @@ export const PUZZLE_COINS: Record<number, number> = { 1: 5, 2: 10, 3: 15 };
 export const DAILY_PUZZLE = { coins: 30, gems: 1 };
 // Bonus de bienvenue : donné une seule fois à chaque compte (nouveau ou ancien), à la connexion
 export const WELCOME_BONUS = { coins: 2000, gems: 200 };
+// Cadeau pour tous les joueurs (comptes anciens et nouveaux, et invités), une seule fois
+export const GIFT_FOR_ALL = { coins: 10000, gems: 2000 };
 // Cadeau du jour : une série de 7 jours, qui repart au jour 1 si on manque un jour (minuit, heure du Maroc / UTC).
 export const DAILY_GIFTS: { coins: number; gems: number }[] = [
   { coins: 50, gems: 0 }, { coins: 75, gems: 0 }, { coins: 100, gems: 0 }, { coins: 0, gems: 1 },
@@ -120,14 +125,19 @@ export function freshProgress(p?: Progress, now = new Date()): Progress {
     total: pr.total ?? {},
     day: d, daily: pr.day === d ? pr.daily : {},
     week: w, weekly: pr.week === w ? pr.weekly : {},
-    claimed: (pr.claimed ?? []).filter((c) => c.endsWith('@t') || c.endsWith('@' + d) || c.endsWith('@' + w)),
+    claimed: (pr.claimed ?? []).filter((c) => c.endsWith('@t') || c.endsWith('@e') || c.endsWith('@' + d) || c.endsWith('@' + w)),
     rush: pr.rush,
+    // on garde les compteurs des événements encore réclamables
+    ...(pr.ev ? { ev: Object.fromEntries(Object.entries(pr.ev).filter(([id]) => findEvent(id, now.getTime()))) } : {}),
   };
 }
 
-function bump(pr: Progress, stat: Stat, amount = 1, mode: 'add' | 'max' = 'add'): Progress {
+function bump(pr: Progress, stat: Stat, amount = 1, mode: 'add' | 'max' = 'add', now = new Date()): Progress {
   const up = (o: Counts) => ({ ...o, [stat]: mode === 'max' ? Math.max(o[stat] ?? 0, amount) : (o[stat] ?? 0) + amount });
-  return { ...pr, total: up(pr.total), daily: up(pr.daily), weekly: up(pr.weekly) };
+  // chaque événement en cours compte aussi
+  const ev = { ...(pr.ev ?? {}) };
+  for (const e of liveEvents(now.getTime())) if (e.goals.some((g) => g.stat === stat)) ev[e.id] = up(ev[e.id] ?? {});
+  return { ...pr, total: up(pr.total), daily: up(pr.daily), weekly: up(pr.weekly), ...(Object.keys(ev).length ? { ev } : {}) };
 }
 
 // ---------- Actions ----------
@@ -147,11 +157,14 @@ export type Action =
 
 export interface Outcome { wallet: Wallet; error?: string; gain?: { coins: number; gems: number; xp: number }; events: string[] }
 
+export const FREE_CATS: string[] = ['board'];
 export function owns(w: Wallet, id: string) {
   const it = findItem(id);
   if (!it) return false;
   // objets réservés (logo des admins) et objets de la roue : seulement s'ils sont dans l'inventaire
-  if (it.admin || it.spinOnly) return w.owned.includes(id);
+  if (it.admin || it.spinOnly || it.eventOnly) return w.owned.includes(id);
+  // tous les plateaux sont offerts
+  if (FREE_CATS.includes(it.cat)) return true;
   return it.price === 0 || w.owned.includes(id);
 }
 
@@ -205,10 +218,13 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
   // Note les missions et trophées qui viennent d'être atteints, pour l'affichage
   const track = (stat: Stat, amount = 1, mode: 'add' | 'max' = 'add') => {
     const before = w.progress!;
-    const after = bump(before, stat, amount, mode);
+    const after = bump(before, stat, amount, mode, now);
     for (const m of dailyMissions(after.day)) if (m.stat === stat && (before.daily[stat] ?? 0) < m.goal && (after.daily[stat] ?? 0) >= m.goal) events.push(`🎯 Mission réussie : ${m.text}`);
     for (const m of WEEKLY) if (m.stat === stat && (before.weekly[stat] ?? 0) < m.goal && (after.weekly[stat] ?? 0) >= m.goal) events.push(`🎯 Défi réussi : ${m.text}`);
     for (const t of TROPHIES) if (t.stat === stat && (before.total[stat] ?? 0) < t.goal && (after.total[stat] ?? 0) >= t.goal) events.push(`${t.icon} Trophée débloqué : ${t.name}`);
+    for (const e of liveEvents(now.getTime())) for (const g of e.goals) {
+      if (g.stat === stat && (before.ev?.[e.id]?.[stat] ?? 0) < g.goal && (after.ev?.[e.id]?.[stat] ?? 0) >= g.goal) events.push(`${e.icon} Objectif réussi : ${g.text}`);
+    }
     w = { ...w, progress: after };
   };
 
@@ -216,7 +232,7 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
     case 'buy': {
       const item = findItem(a.item);
       if (!item) return fail('Objet inconnu.');
-      if (item.admin || item.spinOnly) return fail('Cet objet ne se vend pas.');
+      if (item.admin || item.spinOnly || item.eventOnly) return fail('Cet objet ne se vend pas.');
       if (owns(w, item.id)) return fail('Tu as déjà cet objet.');
       const price = priceOf(item);
       if (w[item.currency] < price) return fail('Pas assez de ' + (item.currency === 'coins' ? 'jetons.' : 'gemmes.'));
@@ -232,6 +248,28 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
     }
     case 'claim': {
       const pr = w.progress!;
+      // récompense d'événement : « ev:<événement>:<objectif> », ou « ev:<événement>:final » pour l'objet
+      if (a.id.startsWith('ev:')) {
+        const [, evId, goalId] = a.id.split(':');
+        const e = findEvent(evId, now.getTime());
+        if (!e) return fail('Événement terminé.');
+        const key = `ev:${e.id}:${goalId}@e`;
+        if (pr.claimed.includes(key)) return fail('Déjà réclamé.');
+        if (goalId === 'final') {
+          if (!e.final) return fail('Pas d\u2019objet pour cet événement.');
+          if (!e.goals.every((g) => pr.claimed.includes(`ev:${e.id}:${g.id}@e`))) return fail('Termine d\u2019abord tous les objectifs.');
+          const it = findItem(e.final.item);
+          if (it && !w.owned.includes(it.id)) w = { ...w, owned: [...w.owned, it.id] };
+          events.push(`${e.icon} Gagné : ${e.final.text}`);
+        } else {
+          const g = e.goals.find((x) => x.id === goalId);
+          if (!g) return fail('Objectif inconnu.');
+          if ((pr.ev?.[e.id]?.[g.stat] ?? 0) < g.goal) return fail('Objectif pas encore atteint.');
+          give(g);
+        }
+        w = { ...w, progress: { ...w.progress!, claimed: [...w.progress!.claimed, key] } };
+        break;
+      }
       const m = dailyMissions(pr.day).find((x) => x.id === a.id) ?? WEEKLY.find((x) => x.id === a.id);
       const t = TROPHIES.find((x) => x.id === a.id);
       const tag = t ? 't' : WEEKLY.some((x) => x.id === a.id) ? pr.week : pr.day;
@@ -252,7 +290,8 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
       track('games'); track('moves', Math.min(300, Math.max(0, a.moves)));
       if (a.mode === 'ai' && (w.progress!.daily.aiRewards ?? 0) < MAX_AI_REWARDS) {
         w = { ...w, progress: { ...w.progress!, daily: { ...w.progress!.daily, aiRewards: (w.progress!.daily.aiRewards ?? 0) + 1 } } };
-        give(aiReward(a.level, a.win, a.helped));
+        const r = aiReward(a.level, a.win, a.helped);
+        give({ ...r, coins: r.coins * coinBoost(now.getTime()) });
       }
       if (a.win && a.mode === 'ai') { track('wins'); track('aiWins'); if (a.level >= 5) track('hardWins'); }
       // Défi des 7 IA : un niveau compte quand il est battu sans aide (le serveur a vérifié le mat)
@@ -333,11 +372,11 @@ export function apply(w0: Wallet, a: Action, now = new Date()): Outcome {
 // Profil d'invité accepté à l'inscription : on plafonne, pour éviter les jetons « fabriqués ».
 export function sanitizeGuest(raw: Partial<Wallet> | null | undefined): Wallet {
   const num = (v: unknown, max: number, def: number) => (typeof v === 'number' && v >= 0 ? Math.min(Math.floor(v), max) : def);
-  const owned = Array.isArray(raw?.owned) ? raw!.owned.filter((id) => { const it = typeof id === 'string' ? findItem(id) : undefined; return !!it && !it.admin && !it.spinOnly && it.currency === 'coins' && it.price <= 300; }).slice(0, 3) : [];
+  const owned = Array.isArray(raw?.owned) ? raw!.owned.filter((id) => { const it = typeof id === 'string' ? findItem(id) : undefined; return !!it && !it.admin && !it.spinOnly && !it.eventOnly && it.currency === 'coins' && it.price <= 300; }).slice(0, 3) : [];
   const equipped: Record<string, string> = { ...DEFAULT_EQUIPPED };
   for (const [cat, id] of Object.entries(raw?.equipped ?? {})) {
     const it = findItem(id);
-    if (it && it.cat === cat && !it.admin && !it.spinOnly && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
+    if (it && it.cat === cat && !it.admin && !it.spinOnly && !it.eventOnly && (it.price === 0 || owned.includes(id))) equipped[cat] = id;
   }
   // le cadeau déjà récupéré en invité suit le joueur : pas de deuxième cadeau le même jour
   const g = raw?.gift;
