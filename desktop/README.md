@@ -4,7 +4,7 @@
 
 A chess game for Windows: play against the computer, with two players on the same PC, or online against a friend.
 
-Web version: **[SHMD Chess](https://shmd-chess.pages.dev)**, in the same project (parent folder).
+Web version: **[Blitzbah](https://blitzbah.vercel.app)**, in the same project (parent folder).
 
 Personal project started in **May 2026**. I wrote the first version by hand in C++,
 then improved it step by step: full rules, a stronger AI, a 3D view and online play.

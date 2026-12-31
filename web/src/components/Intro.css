@@ -57,12 +57,12 @@
 
 /* le nom */
 .intro-name { direction: ltr; display: flex; flex-direction: column; align-items: center; line-height: 1; font-family: var(--font-title); }
-.intro-shmd { display: flex; gap: 0.06em; font-size: clamp(38px, 9vmin, 64px); font-weight: 800; letter-spacing: 0.04em; }
+.intro-shmd { display: flex; gap: 0.04em; font-size: clamp(30px, 8vmin, 56px); font-weight: 800; letter-spacing: 0.04em; }
 .intro-shmd b {
   display: inline-block; opacity: 0; transform: translateY(22px);
   background: linear-gradient(180deg, var(--gold-2), var(--gold) 55%, var(--gold-dark));
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: intro-rise 0.5s calc(2.5s + var(--i) * 0.09s) cubic-bezier(.2, 1.4, .4, 1) forwards;
+  animation: intro-rise 0.5s calc(2.45s + var(--i) * 0.06s) cubic-bezier(.2, 1.4, .4, 1) forwards;
 }
 @keyframes intro-rise { to { opacity: 1; transform: none; } }
 .intro-chess { margin-top: 6px; font-size: clamp(14px, 3vmin, 19px); font-weight: 700; color: var(--gold-2);

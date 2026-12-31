@@ -34,7 +34,7 @@ export const ITEMS: Item[] = [
   // Plateaux
   { id: 'board-sigma', cat: 'board', name: 'Noir Sigma', desc: 'Le plateau noir et argent de départ.', price: 0, currency: 'coins', rarity: 'commun',
     board: { light: '#e3e3e6', dark: '#7b7b84', frame: ['#1c1c21', '#050506'], rim: '#c9c9d0' } },
-  { id: 'board-classique', cat: 'board', name: 'Classique SHMD', desc: 'Le plateau violet des débuts.', price: 0, currency: 'coins', rarity: 'commun',
+  { id: 'board-classique', cat: 'board', name: 'Classique Blitzbah', desc: 'Le plateau violet des débuts.', price: 0, currency: 'coins', rarity: 'commun',
     board: { light: '#efe4ff', dark: '#8d6bc4', frame: ['#4a1c95', '#170a36'], rim: '#f5c542' } },
   { id: 'board-bois', cat: 'board', name: 'Bois de noyer', desc: 'Le plateau de club, chaud et lisible.', price: 300, currency: 'coins', rarity: 'commun', tag: 'Populaire',
     board: { light: '#f0d9b5', dark: '#b58863', frame: ['#6b3f1d', '#2e1608'], rim: '#d9a85b' } },
@@ -75,7 +75,7 @@ export const ITEMS: Item[] = [
       w3d: { color: 0xfff4f8, metal: 0.25, rough: 0.12 }, b3d: { color: 0xc96b8f, metal: 0.8, rough: 0.2 } } },
 
   // Avatars
-  { id: 'avatar-logo', cat: 'avatar', name: 'Logo SHMD', desc: 'Le logo du jeu, aux couleurs de ton thème.', price: 0, currency: 'coins', rarity: 'commun', avatar: 'logo' },
+  { id: 'avatar-logo', cat: 'avatar', name: 'Logo Blitzbah', desc: 'Le logo du jeu, aux couleurs de ton thème.', price: 0, currency: 'coins', rarity: 'commun', avatar: 'logo' },
   { id: 'avatar-cavalier', cat: 'avatar', name: 'Cavalier', desc: 'L\u2019ancien avatar de départ.', price: 0, currency: 'coins', rarity: 'commun', avatar: '♞' },
   { id: 'avatar-renard', cat: 'avatar', name: 'Renard', desc: 'Rusé, comme ton jeu.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🦊' },
   { id: 'avatar-robot', cat: 'avatar', name: 'Robot', desc: 'Calcule tout, tout le temps.', price: 150, currency: 'coins', rarity: 'commun', avatar: '🤖' },

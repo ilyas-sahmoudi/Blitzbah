@@ -1,4 +1,4 @@
-# Site SHMD Chess sur Cloudflare Pages (npx wrangler pages deploy)
+# Site Blitzbah sur Cloudflare Pages (npx wrangler pages deploy)
 name = "shmd-chess"
 pages_build_output_dir = "dist"
 compatibility_date = "2024-11-01"

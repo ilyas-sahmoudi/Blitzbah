@@ -18,7 +18,7 @@ export function WelcomeBonus({ bonus, onClose: setBonus }: { bonus: Bonus | null
     <div className="overlay" onClick={() => setBonus(null)}>
       <div className="dialog panel gift-dialog welcome-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="welcome-burst">🎉</div>
-        <h2>Bienvenue sur SHMD Chess !</h2>
+        <h2>Bienvenue sur Blitzbah !</h2>
         <p className="muted">Pour fêter ton compte, voici ton bonus de bienvenue :</p>
         <div className="welcome-gifts">
           <span><b>+{bonus.coins.toLocaleString('fr-FR')}</b> 🪙</span>

@@ -95,7 +95,7 @@ function Rules({ onOk }: { onOk: () => void }) {
         <li>Les liens et les numéros de téléphone sont retirés automatiquement.</li>
         <li>Un problème ? Signale le message ou bloque le joueur.</li>
       </ul>
-      <p className="muted">Les messages sont gardés 90 jours. Un message signalé peut être lu par l&apos;équipe de SHMD Chess.</p>
+      <p className="muted">Les messages sont gardés 90 jours. Un message signalé peut être lu par l&apos;équipe de Blitzbah.</p>
       <button className="btn btn-gold" onClick={onOk}>J&apos;ai compris</button>
     </div>
   );

@@ -19,9 +19,9 @@ export function Terms() {
       <h2>Conditions générales d&apos;utilisation</h2>
       <p className="muted">Version du {TERMS_VERSION.split('-').reverse().join('/')}</p>
       <h3>1. Éditeur</h3>
-      <p>SHMD Chess est un jeu d&apos;échecs en ligne édité par Ilyas Sahmoudi, Fès (Maroc). Contact : {CONTACT}.</p>
+      <p>Blitzbah est un jeu d&apos;échecs en ligne édité par Ilyas Sahmoudi, Fès (Maroc). Contact : {CONTACT}.</p>
       <h3>2. Acceptation</h3>
-      <p>Utiliser SHMD Chess, avec ou sans compte, implique d&apos;accepter les présentes conditions et la politique de confidentialité. Si tu ne les acceptes pas, tu ne dois pas utiliser l&apos;application.</p>
+      <p>Utiliser Blitzbah, avec ou sans compte, implique d&apos;accepter les présentes conditions et la politique de confidentialité. Si tu ne les acceptes pas, tu ne dois pas utiliser l&apos;application.</p>
       <h3>3. Âge</h3>
       <p>L&apos;application est réservée aux personnes de 13 ans et plus. Un mineur doit avoir l&apos;accord de ses parents ou de son tuteur légal.</p>
       <h3>4. Compte</h3>
@@ -98,10 +98,10 @@ export function TermsGate({ children }: { children: React.ReactNode }) {
     <main className="gate">
       <div className="panel gate-card">
         <img src="/icons/icon-192.png" alt="" className="gate-logo" />
-        <h1>Bienvenue sur SHMD Chess</h1>
+        <h1>Bienvenue sur Blitzbah</h1>
         {refused ? (
           <>
-            <p>Pour utiliser SHMD Chess, il faut accepter les conditions d&apos;utilisation et la politique de confidentialité.</p>
+            <p>Pour utiliser Blitzbah, il faut accepter les conditions d&apos;utilisation et la politique de confidentialité.</p>
             <button className="btn btn-gold" onClick={() => setRefused(false)}>Revenir</button>
           </>
         ) : (

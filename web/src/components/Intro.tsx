@@ -89,7 +89,7 @@ export function Intro() {
           </g>
         </svg>
         <div className="intro-name">
-          <span className="intro-shmd">{'SHMD'.split('').map((c, i) => <b key={i} style={{ '--i': i } as React.CSSProperties}>{c}</b>)}</span>
+          <span className="intro-shmd">{'BLITZBAH'.split('').map((c, i) => <b key={i} style={{ '--i': i } as React.CSSProperties}>{c}</b>)}</span>
           <span className="intro-chess">CHESS</span>
         </div>
         <p className="intro-tag">Play, learn, improve.</p>

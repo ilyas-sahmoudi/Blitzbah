@@ -130,7 +130,7 @@ export function App() {
       ) : null}
       {!inGame && (
         <footer className="legal-links">
-          © SHMD Chess · <button onClick={() => setLegal('terms')}>Conditions d&apos;utilisation</button> · <button onClick={() => setLegal('privacy')}>Confidentialité</button>
+          © Blitzbah · <button onClick={() => setLegal('terms')}>Conditions d&apos;utilisation</button> · <button onClick={() => setLegal('privacy')}>Confidentialité</button>
         </footer>
       )}
       {legal && <LegalDialog page={legal} onClose={() => setLegal(null)} />}

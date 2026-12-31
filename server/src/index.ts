@@ -1,4 +1,4 @@
-// API des comptes SHMD Chess : inscription, connexion (email ou Google) et sauvegarde du profil.
+// API des comptes Blitzbah : inscription, connexion (email ou Google) et sauvegarde du profil.
 import { apply, newWallet, sanitizeGuest, WELCOME_BONUS, type Action, type Wallet } from '../../shared/economy';
 import { ITEMS } from '../../shared/catalog';
 import { AI_LEVELS, BOT_ELO, botId, botLevel, DEFAULT_ELO, newElo, scoreOf, START_LEVELS } from '../../shared/elo';
@@ -668,7 +668,7 @@ async function coach(env: Env, userId: string, b: Record<string, unknown>) {
     .bind(userId, day).first<{ n: number }>();
   if ((used?.n ?? 0) > COACH_PER_DAY) throw new HttpError(429, `Le coach a déjà répondu à ${COACH_PER_DAY} questions aujourd\u2019hui. Reviens demain !`);
   const system = [
-    'Tu es « Coach SHMD », le coach d\u2019échecs bienveillant du jeu SHMD Chess, pour des joueurs débutants à intermédiaires.',
+    'Tu es « Coach Blitzbah », le coach d\u2019échecs bienveillant du jeu Blitzbah, pour des joueurs débutants à intermédiaires.',
     COACH_LANG[lang],
     'Appuie-toi seulement sur les données de la partie ci-dessous (coups, analyse du moteur, meilleurs coups). N\u2019invente pas de variantes ni de coups.',
     'Explique les idées (développement, sécurité du roi, pièces en prise, centre, finales) avec des phrases courtes. 6 phrases maximum.',
@@ -804,7 +804,7 @@ async function route(env: Env, req: Request, path: string) {
       const d = new Date(birthday + 'T00:00:00Z');
       const age = (Date.now() - d.getTime()) / (365.25 * 86400000);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || isNaN(age) || age > 110) throw new HttpError(400, 'Date de naissance invalide.');
-      if (age < 13) throw new HttpError(400, 'SHMD Chess est réservé aux 13 ans et plus.');
+      if (age < 13) throw new HttpError(400, 'Blitzbah est réservé aux 13 ans et plus.');
     } else birthday = null;
     const phone = text(b.phone, 20);
     if (phone && !/^\+?[0-9 ().-]{6,20}$/.test(phone)) throw new HttpError(400, 'Numéro de téléphone invalide.');

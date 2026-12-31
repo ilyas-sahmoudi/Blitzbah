@@ -6,11 +6,11 @@ export interface Track { id: string; mood: Mood; title: string; by: string; src:
 
 const classic = (id: string, title: string, by: string): Track => ({ id, mood: 'classique', title, by, src: `/music/${id}.mp3` });
 export const TRACKS: Track[] = [
-  { id: 'nuit-profonde', mood: 'focus', title: 'Nuit profonde', by: 'SHMD Chess', src: '/music/nuit-profonde.mp3' },
-  { id: 'abysse', mood: 'focus', title: 'Abysse', by: 'SHMD Chess', src: '/music/abysse.mp3' },
-  { id: 'brume', mood: 'focus', title: 'Brume', by: 'SHMD Chess', src: '/music/brume.mp3' },
-  { id: 'clair-de-lune-focus', mood: 'focus', title: 'Clair de lune (SHMD Focus)', by: 'SHMD Chess, d\u2019après Debussy', src: '/music/clair-de-lune-focus.mp3' },
-  { id: 'sigma', mood: 'sigma', title: 'Sigma', by: 'SHMD Chess', src: '/music/sigma.mp3' },
+  { id: 'nuit-profonde', mood: 'focus', title: 'Nuit profonde', by: 'Blitzbah', src: '/music/nuit-profonde.mp3' },
+  { id: 'abysse', mood: 'focus', title: 'Abysse', by: 'Blitzbah', src: '/music/abysse.mp3' },
+  { id: 'brume', mood: 'focus', title: 'Brume', by: 'Blitzbah', src: '/music/brume.mp3' },
+  { id: 'clair-de-lune-focus', mood: 'focus', title: 'Clair de lune (Blitzbah Focus)', by: 'Blitzbah, d\u2019après Debussy', src: '/music/clair-de-lune-focus.mp3' },
+  { id: 'sigma', mood: 'sigma', title: 'Sigma', by: 'Blitzbah', src: '/music/sigma.mp3' },
   classic('clair-de-lune-beethoven', 'Sonate au clair de lune', 'Beethoven'),
   classic('fur-elise', 'Für Elise', 'Beethoven'),
   classic('pathetique-2', 'Sonate Pathétique, adagio', 'Beethoven'),

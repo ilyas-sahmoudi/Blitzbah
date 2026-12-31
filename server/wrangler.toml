@@ -11,7 +11,7 @@ migrations_dir = "migrations"
 
 [vars]
 # Origines autorisées à appeler l'API (séparées par des virgules)
-ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://shmd-chess.pages.dev,https://shmd-chess.vercel.app"
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://shmd-chess.pages.dev,https://shmd-chess.vercel.app,https://blitzbah.vercel.app"
 # Identifiant OAuth Google (vide tant qu'il n'est pas créé)
 # Comptes du créateur : tout débloqué, jetons et gemmes illimités
 ADMIN_EMAILS = "ilyassahmoudi.eng@gmail.com"

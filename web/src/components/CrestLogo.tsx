@@ -6,7 +6,7 @@ export function CrestLogo({ size = 36 }: { size?: number }) {
   const id = useId().replace(/:/g, '');
   const metal = `metal-${id}`, shield = `shield-${id}`;
   return (
-    <svg viewBox="0 0 100 110" width={size} height={size} aria-label="Logo SHMD Chess" role="img" className="crest-logo">
+    <svg viewBox="0 0 100 110" width={size} height={size} aria-label="Logo Blitzbah" role="img" className="crest-logo">
       <defs>
         <linearGradient id={shield} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: 'var(--crest-shield-a, #2a2a30)' }} />

@@ -1,7 +1,7 @@
 {
   "name": "shmd-chess-api",
   "version": "1.0.0",
-  "description": "API des comptes SHMD Chess (Cloudflare Workers + D1)",
+  "description": "API des comptes Blitzbah (Cloudflare Workers + D1)",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "check": "tsc -p .",

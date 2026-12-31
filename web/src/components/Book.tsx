@@ -67,7 +67,7 @@ const CHAPTERS: { title: string; body: React.ReactNode }[] = [
     <p>L&apos;<b>incrément</b> ajoute quelques secondes après chaque coup : « 5 + 3 » veut dire 5 minutes chacun et 3 secondes ajoutées par coup.</p>
     <p>Cadences : <b>bullet</b> (moins de 3 min), <b>blitz</b> (3 à 10 min), <b>rapide</b> (10 à 60 min), <b>classique</b> (plus d&apos;une heure).</p></> },
   { title: 'La notation', body: <>
-    <p>La notation algébrique sert à écrire les coups. Chaque pièce a une lettre : R (roi), D (dame), T (tour), F (fou), C (cavalier) ; le pion n&apos;a pas de lettre. En anglais, comme dans SHMD Chess : K, Q, R, B, N.</p>
+    <p>La notation algébrique sert à écrire les coups. Chaque pièce a une lettre : R (roi), D (dame), T (tour), F (fou), C (cavalier) ; le pion n&apos;a pas de lettre. En anglais, comme dans Blitzbah : K, Q, R, B, N.</p>
     <p>On écrit la pièce puis la case d&apos;arrivée : <b>Cf3</b> (cavalier en f3), <b>e4</b> (pion en e4). Une prise s&apos;écrit avec « x » : <b>Fxc6</b>. L&apos;échec avec « + », le mat avec « # », le roque O-O ou O-O-O, la promotion <b>e8=D</b>.</p></> },
   { title: 'Bien jouer', body: <>
     <p><b>Valeur des pièces</b> (approximative) : pion 1, cavalier 3, fou 3, tour 5, dame 9. Le roi n&apos;a pas de prix : le perdre, c&apos;est perdre la partie.</p>
@@ -81,7 +81,7 @@ const CHAPTERS: { title: string; body: React.ReactNode }[] = [
     </ul></> },
   { title: 'Le classement Elo', body: <>
     <p>L&apos;Elo, inventé par Arpad Elo, mesure le niveau d&apos;un joueur. Battre un joueur mieux classé rapporte beaucoup de points ; perdre contre un joueur moins bien classé en fait perdre beaucoup.</p>
-    <p>Dans SHMD Chess, tout le monde commence à 1200. Les gains sont plus grands pendant tes 20 premières parties classées, le temps de trouver ton vrai niveau.</p>
+    <p>Dans Blitzbah, tout le monde commence à 1200. Les gains sont plus grands pendant tes 20 premières parties classées, le temps de trouver ton vrai niveau.</p>
     <p>Repères : 1200 débutant confirmé, 1600 bon joueur de club, 2000 expert, 2500 grand maître, plus de 2700 élite mondiale.</p></> },
   { title: 'Top 100 mondial', body: <>
     <p className="muted">Classement FIDE, cadence classique, liste de décembre 2026. Tous grands maîtres.</p>

@@ -260,10 +260,10 @@ export async function clanCreate(env: Env, me: Me, b: Record<string, unknown>) {
   const name = cleanClanText(b.name, 3, 24, 'Nom du clan');
   if (!/^[\p{L}\p{N} '’_-]+$/u.test(name)) throw new HttpError(400, 'Nom du clan : lettres, chiffres, espaces, - et _ seulement.');
   const squash = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (/(shmd|admin|moderat|officiel|official)/.test(squash)) throw new HttpError(400, 'Ce nom de clan est réservé.');
+  if (/(shmd|blitzbah|admin|moderat|officiel|official)/.test(squash)) throw new HttpError(400, 'Ce nom de clan est réservé.');
   const tag = String(b.tag ?? '').trim().toUpperCase();
   if (!/^[A-Z0-9]{2,5}$/.test(tag)) throw new HttpError(400, 'Tag : 2 à 5 lettres ou chiffres (ex. ATLAS).');
-  if (cleanChat(tag).flagged || /^(SHMD|ADMIN|MOD)$/.test(tag)) throw new HttpError(400, 'Ce tag est refusé.');
+  if (cleanChat(tag).flagged || /^(SHMD|BLITZ|ADMIN|MOD)$/.test(tag)) throw new HttpError(400, 'Ce tag est refusé.');
   const emblem = CLAN_EMBLEMS.includes(String(b.emblem)) ? String(b.emblem) : CLAN_EMBLEMS[0];
   const color = CLAN_COLORS.includes(String(b.color)) ? String(b.color) : CLAN_COLORS[0];
   const description = b.description ? cleanClanText(b.description, 0, 140, 'Description') : null;

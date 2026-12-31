@@ -1,8 +1,10 @@
-# SHMD Chess
+# Blitzbah
 
 A chess game for the web and for Windows, in one project.
 
-Play it here: **https://shmd-chess.pages.dev**
+Play it here: **https://blitzbah.vercel.app** (also at https://shmd-chess.pages.dev)
+
+Blitzbah was first called SHMD Chess.
 
 ## What you can do
 
@@ -77,7 +79,7 @@ ctest --test-dir desktop/build
 
 ### Second address on Vercel
 
-The same website is also on Vercel (**https://shmd-chess.vercel.app**), deployed from `web/` (see `web/vercel.json`): `/api` is forwarded to the
+The same website is also on Vercel (**https://blitzbah.vercel.app**, and the older https://shmd-chess.vercel.app), deployed from `web/` (see `web/vercel.json`): `/api` is forwarded to the
 Worker, so the session cookie still works. Vercel cannot forward WebSockets, so this copy is built with
 `VITE_WS_ORIGIN=wss://shmd-chess-api.ilyas-sahmoudi.workers.dev`: the lobby and the games then connect to
 the Worker directly with a one-time ticket (`POST /api/ws-ticket`, valid 60 seconds).

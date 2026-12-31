@@ -42,7 +42,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         <label>Bio<input value={d.bio} maxLength={160} placeholder="Ton ouverture préférée, ton club…" onChange={(e) => set('bio', e.target.value)} /></label>
         <label className="gate-check">
           <input type="checkbox" checked={d.contactOk} onChange={(e) => set('contactOk', e.target.checked)} />
-          <span>J&apos;accepte d&apos;être contacté(e) par email ou WhatsApp pour les nouveautés de SHMD Chess (désactivable à tout moment).</span>
+          <span>J&apos;accepte d&apos;être contacté(e) par email ou WhatsApp pour les nouveautés de Blitzbah (désactivable à tout moment).</span>
         </label>
         {error && <p className="auth-error">{error}</p>}
         <div className="dialog-buttons">
